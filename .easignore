@@ -1,0 +1,36 @@
+# EAS Build Ignore
+# This file replaces .gitignore for EAS builds
+
+# Dependencies (EAS installs these on the server)
+node_modules
+
+# Native build artifacts
+android/.gradle
+android/.cxx
+android/build
+android/app/build
+ios/Pods
+ios/build
+
+# Development tooling
+.expo
+.vscode
+.git
+.gemini
+dist
+web-build
+
+# Credentials & secrets
+*.jks
+*.p8
+*.p12
+*.key
+*.mobileprovision
+.env*.local
+
+# Large/unnecessary files
+*.zip
+*.tar.gz
+*.pdf
+*.apk
+*.aab
