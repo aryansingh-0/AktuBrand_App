@@ -1,10 +1,15 @@
 import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { useFocusEffect, useNavigation } from '@react-navigation/native';
-import React, { useCallback, useEffect, useState } from 'react';
-import { Dimensions, Linking, RefreshControl, ScrollView, Share, Text, TouchableOpacity, View } from 'react-native';
+import { useFocusEffect, useNavigation, useRoute } from '@react-navigation/native';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { Linking, RefreshControl, ScrollView, Share, Text, View } from 'react-native';
 import CircularItem from '../components/circular/CircularItem';
+import CircularsEmptyState from '../components/circular/CircularsEmptyState';
+import CircularsTabs from '../components/circular/CircularsTabs';
+import OfficialCircularsHeader from '../components/circular/OfficialCircularsHeader';
+import { StatusBanner } from '../components/circular/StatusBanners';
 import AdaptiveBannerAd from '../components/ui/AdaptiveBannerAd';
+import BackgroundGlows from '../components/ui/BackgroundGlows';
 import EliteModal from '../components/ui/EliteModal';
 import NativeAd from '../components/ui/NativeAd';
 import { CircularSkeleton } from '../components/ui/Skeleton';
@@ -16,33 +21,36 @@ import { showInterstitialAd } from '../services/ads';
 import { getCirculars } from '../services/api';
 
 const CACHE_KEY = '@aktu_circulars_cache';
+const CACHE_TIME_KEY = '@aktu_circulars_cache_time';
+const CACHE_EXPIRY = 3 * 60 * 60 * 1000; // 3 Hours in ms
 
-const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
 export default function CircularsScreen() {
   const navigation = useNavigation<any>();
+  const route = useRoute<any>();
   const { setHeaderConfig } = useHeader();
   const { colors, theme } = useTheme();
   const { savedItems, saveItem, removeItem, isItemSaved } = useSaved();
 
   const [activeTab, setActiveTab] = useState<'all' | 'saved'>('all');
   const [circulars, setCirculars] = useState<any[]>([]);
+  const [cacheTimestamp, setCacheTimestamp] = useState<number | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [loading, setLoading] = useState(true);
   const [showPremiumModal, setShowPremiumModal] = useState(false);
   const [captchaToken, setCaptchaToken] = useState<string | null>(null);
   const [isVerified, setIsVerified] = useState(false);
+  const [isVerifying, setIsVerifying] = useState(false);
   const [alertConfig, setAlertConfig] = useState({ visible: false, title: '', message: '', type: 'info' as any });
 
-  // 🛡️ Replace with your actual Turnstile Site Key
   const SITE_KEY = '0x4AAAAAADK_DobzBb3LLGH6';
 
   const loadCachedData = async () => {
     try {
       const cached = await AsyncStorage.getItem(CACHE_KEY);
-      if (cached) {
-        setCirculars(JSON.parse(cached));
-      }
+      const cachedTime = await AsyncStorage.getItem(CACHE_TIME_KEY);
+      if (cached) setCirculars(JSON.parse(cached));
+      if (cachedTime) setCacheTimestamp(parseInt(cachedTime));
     } catch (e) {
       console.error('Failed to load circulars cache:', e);
     }
@@ -50,21 +58,21 @@ export default function CircularsScreen() {
 
   const fetchCircularData = async (isManual = false, token?: string) => {
     if (isManual) setRefreshing(true);
-    if (!isManual) showInterstitialAd(() => { });
-
     setLoading(true);
     try {
       const data = await getCirculars(token || captchaToken || undefined);
       if (data && data.length > 0) {
+        const now = Date.now();
         setCirculars(data);
+        setCacheTimestamp(now);
         await AsyncStorage.setItem(CACHE_KEY, JSON.stringify(data));
+        await AsyncStorage.setItem(CACHE_TIME_KEY, now.toString());
       }
     } catch (error) {
       console.error('Error fetching circulars:', error);
     } finally {
-      if (isManual) setRefreshing(false);
+      setRefreshing(false);
       setLoading(false);
-      // 🛡️ Clear verification so the next refresh needs a new token
       setIsVerified(false);
       setCaptchaToken(null);
     }
@@ -72,25 +80,39 @@ export default function CircularsScreen() {
 
   useFocusEffect(useCallback(() => {
     setHeaderConfig({ title: 'AKTU CIRCULARS', showBack: false, isResultView: false });
-  }, [setHeaderConfig]));
+
+    // Auto-trigger loading if empty or stale (3 hours)
+    const checkStale = async () => {
+      const cachedTime = await AsyncStorage.getItem(CACHE_TIME_KEY);
+      const now = Date.now();
+      const isStale = !cachedTime || (now - parseInt(cachedTime) > CACHE_EXPIRY);
+
+      if (isStale && !refreshing && activeTab === 'all') {
+        setIsVerifying(true);
+      }
+    };
+
+    checkStale();
+  }, [setHeaderConfig, activeTab, refreshing]));
+
+
+  useEffect(() => { loadCachedData(); }, []);
 
   useEffect(() => {
-    loadCachedData();
-  }, []);
+    if (route.params?.refresh) {
+      setRefreshing(true);
+      setIsVerifying(true);
+      navigation.setParams({ refresh: undefined });
+    }
+  }, [route.params?.refresh]);
 
   const handlePress = (item: any) => {
     const url = item.pdfUrl || item.data?.url;
-    const openPDF = () => {
-      if (url) {
-        Linking.openURL(url).catch(() => setAlertConfig({
-          visible: true,
-          title: 'Link Error',
-          message: 'Unable to open this document link. Please try again later.',
-          type: 'error'
-        }));
-      }
-    };
-    showInterstitialAd(openPDF);
+    showInterstitialAd(() => {
+      if (url) Linking.openURL(url).catch(() => setAlertConfig({
+        visible: true, title: 'Link Error', message: 'Unable to open link.', type: 'error'
+      }));
+    });
   };
 
   const handleShare = async (item: any) => {
@@ -98,213 +120,158 @@ export default function CircularsScreen() {
       const title = item.title || 'AKTU Circular';
       const url = item.pdfUrl || '';
       await Share.share({
-        message: `📋 ${title}\n\n🔗 ${url}\n\nShared via AKTU Brand`,
-        title: title,
+        message: `📢 Latest Circulars\n📋 ${title}\n\n🔗 ${url}\n\n⚡ Download AKTU Brand App for Instant AKTU Updates: \nhttps://play.google.com/store/apps/details?id=com.aktubrand`,
+        title
       });
-    } catch (e) {
-
-    }
+    } catch (e) { }
   };
 
   const handleSave = async (item: any) => {
-    if (isItemSaved(item.pdfUrl)) {
-      return;
-    }
-
-    // 💡 Only show the tutorial popup for the VERY FIRST save
     const isFirstSave = savedItems.length === 0;
-
     await saveItem(item);
-
-    if (isFirstSave) {
-      setAlertConfig({
-        visible: true,
-        title: 'Saved to Collection!',
-        message: "This circular has been successfully bookmarked. It is now stored in your private 'Saved Collection' and will not appear in your main notifications history.",
-        type: 'info'
-      });
-    }
+    if (isFirstSave) setAlertConfig({
+      visible: true, title: 'Saved!', message: "Circular bookmarked in 'Saved Collection'.", type: 'info'
+    });
   };
 
-  const renderEmptyState = () => (
-    <View className="flex-1 items-center justify-center p-8 mt-10">
-      <View className="h-20 w-20 rounded-full items-center justify-center mb-6" style={{ backgroundColor: colors.surfaceLight }}>
-        <Ionicons name={activeTab === 'all' ? "document-text-outline" : "bookmark-outline"} size={40} color={colors.textMuted} />
-      </View>
-      <Text className="text-lg font-black tracking-widest uppercase mb-2" style={{ color: colors.text }}>
-        {activeTab === 'all' ? 'No Circulars' : 'No Bookmarks'}
-      </Text>
-      <Text className="text-center text-xs font-medium leading-5" style={{ color: colors.textMuted }}>
-        {activeTab === 'all'
-          ? "We couldn't find any recent circulars. Please pull down to refresh."
-          : "You haven't saved any circulars yet. Tap the 'Save' button on any update to keep it here."}
-      </Text>
-    </View>
-  );
+  const isCacheStale = useMemo(() => {
+    if (!cacheTimestamp) return true;
+    return Date.now() - cacheTimestamp > CACHE_EXPIRY;
+  }, [cacheTimestamp]);
 
-  const HERO_HEIGHT = Dimensions.get('window').height * 0.25;
+  const renderedCirculars = useMemo(() => {
+    const list = activeTab === 'all' ? circulars : savedItems;
+    if (list.length === 0) return <CircularsEmptyState activeTab={activeTab} />;
+
+    let latestDateStr = '';
+    if (activeTab === 'all' && list.length > 0) {
+      let maxTimestamp = 0;
+      list.forEach(item => {
+        const d = item.postedOn || item.date;
+        if (d) {
+          const ts = new Date(d).getTime();
+          if (!isNaN(ts) && ts > maxTimestamp) {
+            maxTimestamp = ts;
+            latestDateStr = d;
+          }
+        }
+      });
+      if (!latestDateStr && list[0]) latestDateStr = list[0].postedOn || list[0].date || '';
+    }
+
+    return list.map((item, index) => {
+      const itemDate = item.postedOn || item.date;
+      const isLatest = activeTab === 'all' && itemDate === latestDateStr && latestDateStr !== '';
+
+      return (
+        <React.Fragment key={item._id || item.id || `circular_${index}`}>
+          <View className="mb-2">
+            <CircularItem
+              item={item} index={index} activeTab={activeTab}
+              isSaved={isItemSaved(item.pdfUrl)} isLatest={isLatest}
+              onPress={handlePress} onShare={handleShare} onSave={handleSave} onRemove={removeItem}
+            />
+          </View>
+          {index === 2 && activeTab === 'all' && <NativeAd />}
+          {index === 4 && activeTab === 'all' && <AdaptiveBannerAd />}
+          {index === 8 && activeTab === 'all' && <NativeAd />}
+        </React.Fragment>
+      );
+    });
+  }, [activeTab, circulars, savedItems, isItemSaved, colors, handlePress, handleShare, handleSave, removeItem]);
 
   return (
-    <View className="flex-1" style={{ backgroundColor: colors.background }}>
+    <View className="flex-1" >
       <ScrollView
-        className="flex-1"
-        contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: 120 }}
-        showsVerticalScrollIndicator={false}
-        scrollEventThrottle={16}
+        className="flex-1" contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 100 }}
+        showsVerticalScrollIndicator={false} scrollEventThrottle={16}
         refreshControl={
           activeTab === 'all' ? (
             <RefreshControl
-              refreshing={refreshing}
-              onRefresh={() => fetchCircularData(true)}
-              tintColor={colors.primary}
-              colors={[colors.primary]}
+              refreshing={refreshing} onRefresh={() => { setRefreshing(true); setIsVerifying(true); }}
+              tintColor={colors.primary} colors={[colors.primary]}
             />
           ) : undefined
         }
       >
-        {/* 🛡️ Background Verification (Hidden but active during loading) */}
-        {activeTab === 'all' && (
-          <TurnstileCaptcha
-            siteKey={SITE_KEY}
-            visible={false}
-            onVerify={(token) => {
-              setCaptchaToken(token);
-              setIsVerified(true);
-              fetchCircularData(false, token);
-            }}
-            onError={(err) => {
-              setIsVerified(false);
-            }}
-          />
+        <BackgroundGlows />
+
+        {activeTab === 'all' && !loading && isCacheStale && circulars.length > 0 && !isVerifying && (
+          <StatusBanner type="stale" onPress={() => { setRefreshing(true); setIsVerifying(true); }} />
         )}
 
-        {/* <View className="mt-2 mb-8 rounded-[40px] overflow-hidden relative" style={{ height: HERO_HEIGHT }}>
-          <ImageView height={HERO_HEIGHT} source={require('../../assets/customImage/dashboard.webp')} />
-          <LinearGradient
-            colors={['transparent', 'rgba(0,0,0,0.8)']}
-            style={{ position: 'absolute', bottom: 0, left: 0, right: 0, height: '60%' }}
-          />
-          <View className="absolute bottom-10 left-8">
-            <Text className="text-[10px] font-black uppercase tracking-[4px] text-white/50 mb-2">
-              Official Bulletins
-            </Text>
-            <Text className="text-3xl font-black text-white tracking-tighter">
-              Latest Updates
-            </Text>
-          </View>
-        </View> */}
+        <CircularsTabs activeTab={activeTab} setActiveTab={setActiveTab} savedCount={savedItems.length} />
 
-        <View className="mb-10">
-          <View className="flex-row items-center p-1.5 rounded-[28px]" style={{ backgroundColor: theme === 'dark' ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.03)' }}>
-            <TouchableOpacity
-              onPress={() => setActiveTab('all')}
-              className="flex-1 py-3.5 items-center justify-center rounded-[22px]"
-              style={{ backgroundColor: activeTab === 'all' ? colors.primary : 'transparent' }}
+        {activeTab === 'all' && (isVerifying || (isCacheStale && !circulars.length && !loading)) && (
+          <View className="mb-6 mt-4">
+            <View
+              className="overflow-hidden rounded-2xl"
+              style={{
+                backgroundColor: theme === 'dark' ? 'rgba(255,255,255,0.02)' : 'rgba(0,0,0,0.01)',
+                borderWidth: 1,
+                borderColor: theme === 'dark' ? 'rgba(255,255,255,0.15)' : 'rgba(0,0,0,0.1)',
+                elevation: 0,
+              }}
             >
-              <Text className="text-[10px] font-black uppercase tracking-[2px]" style={{ color: activeTab === 'all' ? '#ffffff' : colors.textMuted }}>
-                Latest
-              </Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              onPress={() => setActiveTab('saved')}
-              className="flex-1 py-3.5 items-center justify-center rounded-[22px] flex-row"
-              style={{ backgroundColor: activeTab === 'saved' ? colors.primary : 'transparent' }}
-            >
-              <Text className="text-[10px] font-black uppercase tracking-[2px]" style={{ color: activeTab === 'saved' ? '#ffffff' : colors.textMuted }}>
-                Saved
-              </Text>
-              {savedItems.length > 0 && (
-                <View style={{ backgroundColor: activeTab === 'saved' ? 'rgba(255,255,255,0.2)' : `${colors.primary}20` }} className="ml-2 px-2 py-0.5 rounded-full">
-                  <Text className="text-[9px] font-black" style={{ color: activeTab === 'saved' ? '#ffffff' : colors.primary }}>{savedItems.length}</Text>
+              <View className="p-6">
+                <View className="flex-row items-center mb-5">
+                  <View
+                    className="h-9 w-9 rounded-full items-center justify-center"
+                    style={{ backgroundColor: `${colors.primary}20` }}
+                  >
+                    <Ionicons name="sync" size={16} color={colors.primary} />
+                  </View>
+                  <View className="ml-3 flex-1">
+                    <Text className="text-[10px] font-black uppercase tracking-[2px]" style={{ color: colors.primary }}>
+                      Fetching Update
+                    </Text>
+                  </View>
                 </View>
-              )}
-            </TouchableOpacity>
+
+                <Text
+                  className="text-base font-bold leading-6 mb-6"
+                  style={{ color: colors.text }}
+                >
+                  Loading the new updated circular...
+                </Text>
+
+                <View className="items-center w-full">
+                  <TurnstileCaptcha
+                    siteKey={SITE_KEY}
+                    onVerify={(token) => {
+                      setCaptchaToken(token); setIsVerified(true); setIsVerifying(false);
+                      fetchCircularData(false, token);
+                    }}
+                    onError={() => { setIsVerified(false); setIsVerifying(false); setRefreshing(false); }}
+                    noContainer={true}
+                  />
+                </View>
+              </View>
+            </View>
           </View>
-        </View>
+        )}
 
         {loading && circulars.length === 0 ? (
           <CircularSkeleton showHero={false} />
         ) : (
           <>
-            {activeTab === 'all' && isVerified && (
-              <View className="mb-8">
-                <View className="flex-row items-center justify-between">
-                  <Text className="text-[10px] font-black uppercase tracking-[4px] opacity-40" style={{ color: colors.textMuted }}>
-                    Official Circulars
-                  </Text>
-                  <View className="h-[1px] flex-1 ml-4 opacity-10" style={{ backgroundColor: colors.textMuted }} />
-                </View>
-              </View>
-            )}
-
-            {activeTab === 'saved' && savedItems.length > 0 && (
-              <View className="mb-10 p-6 rounded-[32px] bg-blue-500/5 border border-blue-500/10 flex-row items-center">
-                <View className="p-3 rounded-2xl bg-blue-500/20">
-                  <Ionicons name="bookmark" size={20} color="#3b82f6" />
-                </View>
-                <View className="ml-5 flex-1">
-                  <Text className="text-[10px] font-black uppercase tracking-wider text-blue-500 mb-1">Storage Status</Text>
-                  <Text className="text-[10px] font-medium leading-4 opacity-80" style={{ color: colors.text }}>
-                    These circulars are pinned to your local device for instant offline viewing.
-                  </Text>
-                </View>
-              </View>
-            )}
-
-            {(activeTab === 'all' ? circulars : savedItems).length === 0 ? renderEmptyState() : (
-              (activeTab === 'all' ? circulars : savedItems).map((item, index) => (
-                <React.Fragment key={item._id || item.id || `circular_${index}`}>
-                  <View className="mb-6">
-                    <CircularItem
-                      item={item}
-                      index={index}
-                      activeTab={activeTab}
-                      isSaved={isItemSaved(item.pdfUrl)}
-                      onPress={handlePress}
-                      onShare={handleShare}
-                      onSave={handleSave}
-                      onRemove={removeItem}
-                    />
-                  </View>
-
-                  {index === 2 && activeTab === 'all' && (
-                    <View className="mb-10">
-                      <NativeAd />
-                    </View>
-                  )}
-                  {index === 4 && activeTab === 'all' && (
-                    <View className="mb-10">
-                      <AdaptiveBannerAd />
-                    </View>
-                  )}
-                </React.Fragment>
-              ))
-            )}
+            {activeTab === 'saved' && savedItems.length > 0 && <StatusBanner type="storage" />}
+            {activeTab === 'all' && isVerified && <OfficialCircularsHeader />}
+            {renderedCirculars}
           </>
         )}
       </ScrollView>
 
-      {/* 💎 Premium Unlocking Modal */}
       <EliteModal
-        visible={showPremiumModal}
-        onClose={() => setShowPremiumModal(false)}
-        onConfirm={() => {
-          setShowPremiumModal(false);
-          navigation.navigate('Support' as any);
-        }}
-        title="Scholar Elite"
-        message="This academic circular is reserved for Elite members. Support the app to unlock all premium archives."
-        confirmText="UNLOCK ELITE"
-        type="confirm"
+        visible={showPremiumModal} onClose={() => setShowPremiumModal(false)}
+        onConfirm={() => { setShowPremiumModal(false); navigation.navigate('Support' as any); }}
+        title="Scholar Elite" message="This academic circular is reserved for Elite members. Support the app to unlock all premium archives."
+        confirmText="UNLOCK ELITE" type="confirm"
       />
 
-      {/* 🔔 Generic App Alert */}
       <EliteModal
-        visible={alertConfig.visible}
-        onClose={() => setAlertConfig({ ...alertConfig, visible: false })}
-        title={alertConfig.title}
-        message={alertConfig.message}
-        type={alertConfig.type}
+        visible={alertConfig.visible} onClose={() => setAlertConfig({ ...alertConfig, visible: false })}
+        title={alertConfig.title} message={alertConfig.message} type={alertConfig.type}
       />
     </View>
   );

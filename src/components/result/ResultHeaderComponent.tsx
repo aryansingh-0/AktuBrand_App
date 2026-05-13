@@ -10,6 +10,7 @@ interface ResultHeaderComponentProps {
   cacheDate: string | null;
   onPrint: () => void;
   onRefresh: () => void;
+  onDelete: () => void;
   loading?: boolean;
 }
 
@@ -19,6 +20,7 @@ export default function ResultHeaderComponent({
   cacheDate,
   onPrint,
   onRefresh,
+  onDelete,
   loading = false,
 }: ResultHeaderComponentProps) {
   const navigation = useNavigation();
@@ -33,7 +35,9 @@ export default function ResultHeaderComponent({
       onBack={() => navigation.goBack()}
       onPrint={onPrint}
       onRefresh={onRefresh}
+      onDelete={onDelete}
       loading={loading}
     />
   );
 }
+

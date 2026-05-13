@@ -95,12 +95,11 @@ export default function LoadingScreen({ }: LoadingProps) {
         // Odometer jump logic (5 and 10 increments)
         let current = 0;
         const interval = setInterval(() => {
-            current += Math.random() > 0.5 ? 5 : 10;
+            const increment = Math.random() > 0.5 ? 5 : 10;
+            current = Math.min(current + increment, 100);
+            setPercentage(current);
             if (current >= 100) {
-                setPercentage(100);
                 clearInterval(interval);
-            } else {
-                setPercentage(current);
             }
         }, 220);
 

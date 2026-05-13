@@ -2,7 +2,7 @@ import { RouteProp } from '@react-navigation/native';
 import { StackNavigationProp } from '@react-navigation/stack';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useState } from 'react';
-import { Dimensions, ScrollView, View } from 'react-native';
+import { Dimensions, Keyboard, KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native';
 import { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTheme } from '../context/ThemeContext';
@@ -11,25 +11,28 @@ import { AuthStackParamList } from '../types/navigation';
 import AuthHero from '../components/auth/AuthHero';
 import LoginForm from '../components/auth/LoginForm';
 import Button from '../components/ui/Button';
-import CaptchaModal from '../components/ui/CaptchaModal';
 import EliteModal from '../components/ui/EliteModal';
+import TurnstileCaptcha from '../components/ui/TurnstileCaptcha';
 import { signupUser } from '../services/api';
+import { DeviceEventEmitter } from '../utils/eventEmitter';
 
-const { height: SCREEN_HEIGHT } = Dimensions.get('window');
+const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
+const isTablet = SCREEN_WIDTH >= 768;
 
 interface SignupScreenProps {
   navigation: StackNavigationProp<AuthStackParamList, 'Signup'>;
   route: RouteProp<AuthStackParamList, 'Signup'>;
 }
 
-export default function SignupScreen({ navigation }: SignupScreenProps) {
+export default function SignupScreen({ navigation, route }: SignupScreenProps) {
   const { colors, theme } = useTheme();
   const [loading, setLoading] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [name, setName] = useState('');
-  const [isPrivacyAccepted, setIsPrivacyAccepted] = useState(true);
+  const [isPrivacyAccepted, setIsPrivacyAccepted] = useState(false);
   const [showForm, setShowForm] = useState(false);
+  const [isKeyboardVisible, setIsKeyboardVisible] = useState(false);
   const fadeVal = useSharedValue(0);
 
   const animatedFormStyle = useAnimatedStyle(() => ({
@@ -55,40 +58,23 @@ export default function SignupScreen({ navigation }: SignupScreenProps) {
     type: 'info'
   });
 
-  const [captchaToken, setCaptchaToken] = useState<string | null>(null);
   const [isVerified, setIsVerified] = useState(false);
-  const [verifying, setVerifying] = useState(false);
+  const [captchaToken, setCaptchaToken] = useState<string | null>(null);
+  const [showCaptchaWidget, setShowCaptchaWidget] = useState(true);
   const SITE_KEY = '0x4AAAAAADK_DobzBb3LLGH6';
 
-  const handleSignup = useCallback(async () => {
-    if (!email || !password || !name) {
-      setModalConfig({
-        visible: true,
-        title: 'Incomplete Credentials',
-        message: 'Please fill in all the required fields to proceed.',
-        type: 'error'
-      });
-      return;
-    }
+  useEffect(() => {
+    const showSubscription = Keyboard.addListener('keyboardDidShow', () => setIsKeyboardVisible(true));
+    const hideSubscription = Keyboard.addListener('keyboardDidHide', () => setIsKeyboardVisible(false));
+    return () => {
+      showSubscription.remove();
+      hideSubscription.remove();
+    };
+  }, []);
 
-    if (!isPrivacyAccepted) {
-      setModalConfig({
-        visible: true,
-        title: 'Policy Agreement Required',
-        message: 'Please accept the Privacy Policy and Terms to create an account.',
-        type: 'info'
-      });
-      return;
-    }
-
+  // Called with a guaranteed valid captcha token
+  const executeSignup = useCallback(async () => {
     setLoading(true);
-
-    if (!isVerified) {
-      setVerifying(true);
-      setLoading(false); // Stop button loading because modal is showing
-      return;
-    }
-    setVerifying(false);
 
     if (!email.toLowerCase().endsWith('@gmail.com')) {
       setLoading(false);
@@ -102,10 +88,10 @@ export default function SignupScreen({ navigation }: SignupScreenProps) {
     }
 
     try {
-      await signupUser(name, email, password, captchaToken || undefined);
+      await signupUser(name, email, password, captchaToken || '');
       setModalConfig({
         visible: true,
-        title: 'Verification Needed',
+        title: 'Verification Needed 🎓',
         message: 'A security OTP has been sent to your Gmail address.',
         type: 'success',
         onConfirm: () => {
@@ -123,31 +109,81 @@ export default function SignupScreen({ navigation }: SignupScreenProps) {
     } finally {
       setLoading(false);
     }
-  }, [email, password, name, isPrivacyAccepted, isVerified, captchaToken, navigation]);
+  }, [email, password, name, captchaToken, navigation]);
+
+  useEffect(() => {
+    const sub = DeviceEventEmitter.addListener('PRIVACY_ACCEPTED', () => {
+      setIsPrivacyAccepted(true);
+      setShowForm(true);
+    });
+    return () => sub.remove();
+  }, []);
+
+
+  const handleSignup = useCallback(async () => {
+    if (!email || !password || !name) {
+      setModalConfig({
+        visible: true,
+        title: 'Incomplete Credentials',
+        message: 'Please fill in all the required fields to proceed.',
+        type: 'error'
+      });
+      return;
+    }
+
+    if (!isPrivacyAccepted) {
+      setModalConfig({
+        visible: true,
+        title: 'Privacy Policy',
+        message: 'Please read and accept the Privacy Policy & Terms to create your account.',
+        type: 'warning'
+      });
+      return;
+    }
+
+    if (!isVerified || !captchaToken) {
+      setModalConfig({
+        visible: true,
+        title: 'Verification Required',
+        message: 'Please complete the security check before signing up.',
+        type: 'warning'
+      });
+      return;
+    }
+
+    executeSignup();
+  }, [email, password, name, isPrivacyAccepted, isVerified, captchaToken, executeSignup, navigation]);
+
+
 
   const handleToggleMode = useCallback(() => {
-    navigation.goBack();
+    navigation.navigate('Login');
   }, [navigation]);
+
 
   const handlePressPrivacy = useCallback(() => {
-    navigation.navigate('Privacy');
+    navigation.navigate('Privacy', { fromSignup: true });
   }, [navigation]);
 
-  return (
-    <SafeAreaView style={{ backgroundColor: colors.background }} className="flex-1" edges={['bottom']}>
-      <ScrollView contentContainerStyle={{ flexGrow: 1 }} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
-        <StatusBar style={theme === 'dark' ? 'light' : 'dark'} />
 
+  return (
+    <SafeAreaView style={{ backgroundColor: colors.background }} className="flex-1" edges={['bottom', 'top']}>
+      <StatusBar style={theme === 'dark' ? 'light' : 'dark'} />
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        style={{ flex: 1 }}
+      >
         <AuthHero
-          height={showForm ? SCREEN_HEIGHT * 0.5 : SCREEN_HEIGHT * 0.85}
-          title="Elite Access"
-          subtitle="Join the exclusive academic circle."
+          height={showForm || isKeyboardVisible ? SCREEN_HEIGHT * 0.15 : (isTablet ? SCREEN_HEIGHT * 0.88 : SCREEN_HEIGHT * 0.8)}
+          title={showForm || isKeyboardVisible ? "" : "Elite Access"}
+          subtitle={showForm || isKeyboardVisible ? "" : "Join the exclusive academic circle."}
+          compactMode={showForm || isKeyboardVisible}
         />
 
-        <View className="flex-1 px-8 pt-6 pb-6 justify-center">
+        <ScrollView contentContainerStyle={{ flexGrow: 1, paddingBottom: 24, paddingHorizontal: 32, justifyContent: 'center' }} showsVerticalScrollIndicator={false}>
           {!showForm ? (
             <Button
-              title="Start Now"
+              title="Signup Now"
               onPress={() => setShowForm(true)}
               className="rounded-full py-5 shadow-lg shadow-orange-500/20"
               textClassName="tracking-widest font-black"
@@ -169,34 +205,35 @@ export default function SignupScreen({ navigation }: SignupScreenProps) {
                 onSubmit={handleSignup}
                 onToggleMode={handleToggleMode}
                 onForgotPassword={() => { }}
-              />
-              <CaptchaModal
-                visible={verifying}
-                siteKey={SITE_KEY}
-                onVerify={(token) => {
-                  setCaptchaToken(token);
-                  setIsVerified(true);
-                  setVerifying(false);
-                  setTimeout(() => handleSignup(), 100);
-                }}
-                onError={() => {
-                  setIsVerified(false);
-                  setVerifying(false);
-                }}
-                subtitle="Verifying your connection for a secure registration..."
+                captchaNode={
+                  showCaptchaWidget ? (
+                    <TurnstileCaptcha
+                      siteKey={SITE_KEY}
+                      visible={true}
+                      noContainer={true}
+                      onVerify={(token) => {
+                        setCaptchaToken(token);
+                        setIsVerified(true);
+                        setTimeout(() => setShowCaptchaWidget(false), 5000);
+                      }}
+                      onError={() => setIsVerified(false)}
+                    />
+                  ) : null
+                }
               />
             </View>
           )}
-        </View>
-      </ScrollView>
+        </ScrollView>
+      </KeyboardAvoidingView>
 
       <EliteModal
         visible={modalConfig.visible}
         title={modalConfig.title}
         message={modalConfig.message}
         type={modalConfig.type}
-        onConfirm={modalConfig.onConfirm || (() => setModalConfig({ ...modalConfig, visible: false }))}
-        confirmText="Acknowledged"
+        onConfirm={modalConfig.onConfirm}
+        onClose={() => setModalConfig({ ...modalConfig, visible: false })}
+        confirmText="OKAY !"
       />
     </SafeAreaView>
   );

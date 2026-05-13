@@ -20,7 +20,7 @@ export default function PYQCollections({ stats, onNavigateToPYQ }: PYQCollection
   const { colors } = useTheme();
 
   return (
-    <View className="mt-12 px-6">
+    <View className=" px-6">
 
 
       <View className="flex-row flex-wrap justify-between">

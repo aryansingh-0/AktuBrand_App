@@ -27,9 +27,9 @@ export default function ImageView({ uri, source, height = 200 }: ImageViewProps)
     return (
         <View className="">
             <View
-                style={{ 
-                    height, 
-                    backgroundColor: colors.surface, 
+                style={{
+                    height,
+                    backgroundColor: colors.surface,
                     borderColor: colors.border,
                     elevation: 5,
                     shadowColor: '#000',
@@ -37,7 +37,7 @@ export default function ImageView({ uri, source, height = 200 }: ImageViewProps)
                     shadowOpacity: 0.2,
                     shadowRadius: 10,
                 }}
-                className="w-full rounded-[30px] overflow-hidden border"
+                className="w-full rounded-[10px] overflow-hidden border"
             >
                 {/* Loader */}
                 {loading && (

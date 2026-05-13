@@ -9,6 +9,7 @@ interface ResultHeaderProps {
   onBack: () => void;
   onPrint: () => void;
   onRefresh: () => void;
+  onDelete: () => void;
   loading?: boolean;
 }
 
@@ -22,6 +23,7 @@ export default function ResultHeader({
   onBack,
   onPrint,
   onRefresh,
+  onDelete,
   loading = false,
 }: ResultHeaderProps) {
   const insets = useSafeAreaInsets();
@@ -90,6 +92,24 @@ export default function ResultHeader({
       </View>
 
       <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+        {isFromCache && (
+          <TouchableOpacity
+            onPress={onDelete}
+            style={{
+              backgroundColor: '#fee2e2',
+              width: 38,
+              height: 38,
+              borderRadius: 19,
+              marginRight: 8,
+              borderWidth: 1,
+              borderColor: '#fecaca',
+              alignItems: 'center',
+              justifyContent: 'center'
+            }}
+          >
+            <Ionicons name="trash-outline" size={18} color="#ef4444" />
+          </TouchableOpacity>
+        )}
         <TouchableOpacity
           onPress={onPrint}
           style={{ 
@@ -136,5 +156,6 @@ export default function ResultHeader({
         </TouchableOpacity>
       </View>
     </View>
+
   );
 }

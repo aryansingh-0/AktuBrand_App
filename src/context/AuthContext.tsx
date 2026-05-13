@@ -1,5 +1,8 @@
 import React, { createContext, useState, useContext, useEffect, useCallback, useMemo, ReactNode } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { DeviceEventEmitter } from '../utils/eventEmitter';
+import { Alert } from 'react-native';
+import { navigate } from '../services/navigation';
 
 export interface User {
   id?: string;
@@ -98,6 +101,45 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       console.error('Logout Error:', e);
     }
   }, []);
+
+  // 🛡️ Global Force Logout Listener
+  useEffect(() => {
+    const subscription = DeviceEventEmitter.addListener('FORCE_LOGOUT', (payload) => {
+      const reason = payload?.reason;
+      let message = "Something went wrong, please login again.";
+      
+      if (reason === "USER_NOT_EXIST") {
+         message = "User does not exist, please create an account.";
+      } else if (reason === "INVALID_TOKEN") {
+         message = "Invalid token or session expired. Please login again.";
+      }
+
+      Alert.alert(
+        "Session Error",
+        message,
+        [
+          {
+            text: "Okay",
+            onPress: async () => {
+               await logout();
+               
+               // Give React Navigation time to switch to AuthNavigator
+               setTimeout(() => {
+                 if (reason === "USER_NOT_EXIST") {
+                    navigate('Signup');
+                 } else {
+                    navigate('Login'); // Login is default, but just to be sure
+                 }
+               }, 100);
+            }
+          }
+        ],
+        { cancelable: false }
+      );
+    });
+
+    return () => subscription.remove();
+  }, [logout]);
 
   // ✅ Memoized value — only re-creates when user or loading actually changes
   const value = useMemo(

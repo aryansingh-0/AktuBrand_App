@@ -13,7 +13,9 @@ interface HeaderConfig {
   showBack?: boolean;
   hidden?: boolean;
   tabBarVisible?: boolean;
+  backIcon?: any;
 }
+
 
 interface HeaderContextType {
   config: HeaderConfig;

@@ -8,6 +8,7 @@ import { useHeader } from '../context/HeaderContext';
 import { AppNotification, useNotifications } from '../context/NotificationContext';
 import { useTheme } from '../context/ThemeContext';
 import { showInterstitialAd } from '../services/ads';
+import BackgroundGlows from '../components/ui/BackgroundGlows';
 
 const { height: SCREEN_HEIGHT } = Dimensions.get('window');
 
@@ -94,6 +95,8 @@ export default function NotificationsScreen() {
         contentContainerStyle={{ padding: 24, paddingBottom: 100 }}
         showsVerticalScrollIndicator={false}
       >
+        {/* ✨ Global Background Light Effects */}
+        <BackgroundGlows />
         {notifications.map((item, index) => (
           <Animated.View
             key={item.id}

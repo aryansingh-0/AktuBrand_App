@@ -1,8 +1,12 @@
 import { Ionicons } from '@expo/vector-icons';
+import { RouteProp } from '@react-navigation/native';
+
 import { useEffect } from 'react';
 import { Linking, ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import { useHeader } from '../context/HeaderContext';
 import { useTheme } from '../context/ThemeContext';
+import { AuthStackParamList } from '../types/navigation';
+import { DeviceEventEmitter } from '../utils/eventEmitter';
 
 const PRIVACY_ITEMS = [
   {
@@ -47,31 +51,49 @@ const PRIVACY_ITEMS = [
   }
 ];
 
-export default function PrivacyScreen() {
-  const { colors } = useTheme();
+export default function PrivacyScreen({ navigation, route }: any) {
+  const { colors, theme } = useTheme();
   const { setHeaderConfig } = useHeader();
+  const isDark = theme === 'dark';
+  const fromSignup = route.params?.fromSignup;
 
   useEffect(() => {
-    setHeaderConfig({ title: 'PRIVACY & SECURITY', isResultView: false, showBack: true });
-  }, []);
+    setHeaderConfig({ 
+      title: 'PRIVACY & SECURITY', 
+      isResultView: false, 
+      showBack: true,
+      backIcon: fromSignup ? 'close' : 'arrow-back'
+    });
+  }, [fromSignup]);
+
 
   return (
     <View className="flex-1" style={{ backgroundColor: colors.background }}>
       <ScrollView contentContainerStyle={{ padding: 24, paddingBottom: 60 }} showsVerticalScrollIndicator={false}>
+
         <View className="mb-8">
           <Text style={{ color: colors.primary }} className="text-xs font-black tracking-[3px] uppercase mb-2">DigitalBuilder Protected</Text>
           <Text style={{ color: colors.text }} className="text-2xl font-black tracking-wide">Elite Privacy Policy.</Text>
         </View>
 
+
         {PRIVACY_ITEMS.map((item, index) => (
           <View
             key={index}
-            style={{ backgroundColor: colors.surface, borderColor: colors.border }}
+            style={{ 
+              backgroundColor: colors.surface, 
+              borderColor: colors.border,
+              shadowColor: colors.primary,
+              shadowOffset: { width: 0, height: 4 },
+              shadowOpacity: isDark ? 0.05 : 0.02,
+              shadowRadius: 8,
+              elevation: 2,
+            }}
             className="mb-6 p-6 rounded-[32px] border"
           >
             <View className="flex-row items-center mb-4">
               <View
-                style={{ backgroundColor: `${colors.primary}15`, borderColor: `${colors.primary}30` }}
+                style={{ backgroundColor: isDark ? `${colors.primary}20` : `${colors.primary}10`, borderColor: `${colors.primary}30` }}
                 className="w-10 h-10 rounded-2xl justify-center items-center mr-4 border"
               >
                 <Ionicons name={item.icon as any} size={18} color={colors.primary} />
@@ -83,8 +105,16 @@ export default function PrivacyScreen() {
         ))}
 
         <View
-          style={{ backgroundColor: colors.surface, borderColor: colors.border }}
-          className="mt-8 p-10 rounded-[48px] border shadow-xl"
+          style={{ 
+            backgroundColor: colors.surface, 
+            borderColor: colors.border,
+            shadowColor: colors.primary,
+            shadowOffset: { width: 0, height: 10 },
+            shadowOpacity: isDark ? 0.2 : 0.1,
+            shadowRadius: 20,
+            elevation: 10,
+          }}
+          className="mt-8 p-10 rounded-[48px] border"
         >
           <Text style={{ color: colors.primary }} className="text-[10px] font-black tracking-[3px] uppercase mb-5">Our Security Commitment</Text>
           <Text style={{ color: colors.textMuted }} className="text-xs leading-7 italic">
@@ -98,16 +128,60 @@ export default function PrivacyScreen() {
 
         <TouchableOpacity
           onPress={() => Linking.openURL('mailto:degital.builder@gmail.com')}
-          style={{ backgroundColor: `${colors.primary}10`, borderColor: `${colors.primary}20` }}
+          style={{ 
+            backgroundColor: isDark ? `${colors.primary}10` : `${colors.primary}05`, 
+            borderColor: `${colors.primary}20`,
+            shadowColor: colors.primary,
+            shadowOffset: { width: 0, height: 4 },
+            shadowOpacity: 0.1,
+            shadowRadius: 10,
+            elevation: 2,
+          }}
           className="mt-12 py-6 rounded-[32px] items-center border"
         >
           <Text style={{ color: colors.primary }} className="font-black tracking-widest text-[9px] uppercase">Data Concerns? Email DigitalBuilder</Text>
         </TouchableOpacity>
 
+
         <Text className="mt-10 text-center text-[8px] font-bold uppercase tracking-[4px] opacity-30" style={{ color: colors.textMuted }}>
            V 2.0.4 • DIGITALBUILDER SECURE BUILD
         </Text>
+
+        {fromSignup && (
+          <View className="mt-12 mb-6">
+            <TouchableOpacity
+              onPress={() => {
+                if (fromSignup) {
+                  DeviceEventEmitter.emit('PRIVACY_ACCEPTED');
+                  navigation.goBack();
+                } else {
+                  navigation.goBack();
+                }
+              }}
+              style={{ 
+                backgroundColor: colors.primary,
+                shadowColor: colors.primary,
+                shadowOffset: { width: 0, height: 10 },
+                shadowOpacity: 0.3,
+                shadowRadius: 20,
+                elevation: 10,
+              }}
+              className="py-5 rounded-full items-center mb-4"
+            >
+              <Text className="text-white font-black tracking-[2px] uppercase">I AGREE & CONTINUE</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              onPress={() => navigation.goBack()}
+              className="py-2 items-center"
+            >
+              <Text style={{ color: colors.primary }} className="text-[10px] font-black tracking-[2px] uppercase">GO BACK</Text>
+            </TouchableOpacity>
+          </View>
+        )}
       </ScrollView>
     </View>
   );
 }
+
+

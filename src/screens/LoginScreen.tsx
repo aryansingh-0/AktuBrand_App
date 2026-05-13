@@ -2,8 +2,8 @@ import { RouteProp } from '@react-navigation/native';
 import { StackNavigationProp } from '@react-navigation/stack';
 import * as Device from 'expo-device';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect, useState } from 'react';
-import { Dimensions, ScrollView, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { Dimensions, Keyboard, KeyboardAvoidingView, Platform, View, ScrollView } from 'react-native';
 import { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTheme } from '../context/ThemeContext';
@@ -11,13 +11,14 @@ import { useTheme } from '../context/ThemeContext';
 import AuthHero from '../components/auth/AuthHero';
 import LoginForm from '../components/auth/LoginForm';
 import Button from '../components/ui/Button';
-import CaptchaModal from '../components/ui/CaptchaModal';
+import TurnstileCaptcha from '../components/ui/TurnstileCaptcha';
 import EliteModal from '../components/ui/EliteModal';
 import { useAuth } from '../context/AuthContext';
 import { loginUser } from '../services/api';
 import { AuthStackParamList } from '../types/navigation';
 
-const { height: SCREEN_HEIGHT } = Dimensions.get('window');
+const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
+const isTablet = SCREEN_WIDTH >= 768;
 
 interface LoginScreenProps {
   navigation: StackNavigationProp<AuthStackParamList, 'Login'>;
@@ -31,6 +32,7 @@ export default function LoginScreen({ navigation, route }: LoginScreenProps) {
   const { login: setAuthUser } = useAuth();
   const [loading, setLoading] = useState(false);
   const [showForm, setShowForm] = useState(false);
+  const [isKeyboardVisible, setIsKeyboardVisible] = useState(false);
 
   const params = route.params as LoginRouteParams;
   const [email, setEmail] = useState(params?.initialEmail || '');
@@ -53,10 +55,19 @@ export default function LoginScreen({ navigation, route }: LoginScreenProps) {
     type: 'info'
   });
 
-  const [captchaToken, setCaptchaToken] = useState<string | null>(null);
   const [isVerified, setIsVerified] = useState(false);
-  const [verifying, setVerifying] = useState(false);
+  const [captchaToken, setCaptchaToken] = useState<string | null>(null);
+  const [showCaptchaWidget, setShowCaptchaWidget] = useState(true);
   const SITE_KEY = '0x4AAAAAADK_DobzBb3LLGH6';
+
+  useEffect(() => {
+    const showSubscription = Keyboard.addListener('keyboardDidShow', () => setIsKeyboardVisible(true));
+    const hideSubscription = Keyboard.addListener('keyboardDidHide', () => setIsKeyboardVisible(false));
+    return () => {
+      showSubscription.remove();
+      hideSubscription.remove();
+    };
+  }, []);
 
   useEffect(() => {
     if (params?.initialEmail) { setEmail(params.initialEmail); setShowForm(true); }
@@ -68,29 +79,12 @@ export default function LoginScreen({ navigation, route }: LoginScreenProps) {
     }
   }, [showForm]);
 
-  const handleLogin = async () => {
-    if (!email || !password) {
-      setModalConfig({
-        visible: true,
-        title: 'Incomplete Credentials',
-        message: 'Please fill in both email and password to proceed.',
-        type: 'error'
-      });
-      return;
-    }
-
+  // Called with a guaranteed valid token
+  const executeLogin = async () => {
     setLoading(true);
-
-    if (!isVerified) {
-      setVerifying(true);
-      setLoading(false);
-      return;
-    }
-    setVerifying(false);
-
     try {
       const deviceName = `${Device.osName}` || 'Mobile App';
-      const user = await loginUser(email, password, deviceName, captchaToken || undefined);
+      const user = await loginUser(email, password, deviceName, captchaToken || '');
       await setAuthUser(user);
     } catch (e: any) {
       setModalConfig({
@@ -104,18 +98,44 @@ export default function LoginScreen({ navigation, route }: LoginScreenProps) {
     }
   };
 
-  return (
-    <SafeAreaView style={{ backgroundColor: colors.background }} className="flex-1" edges={['bottom']}>
-      <ScrollView contentContainerStyle={{ flexGrow: 1 }} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
-        <StatusBar style={theme === 'dark' ? 'light' : 'dark'} />
+  const handleLogin = async () => {
+    if (!email || !password) {
+      setModalConfig({
+        visible: true,
+        title: 'Incomplete Credentials',
+        message: 'Please fill in both email and password to proceed.',
+        type: 'error'
+      });
+      return;
+    }
+    if (!isVerified || !captchaToken) {
+      setModalConfig({
+        visible: true,
+        title: 'Verification Required',
+        message: 'Please complete the security check before logging in.',
+        type: 'warning'
+      });
+      return;
+    }
 
+    executeLogin();
+  };
+
+  return (
+    <SafeAreaView style={{ backgroundColor: colors.background }} className="flex-1" edges={['bottom', 'top']}>
+      <StatusBar style={theme === 'dark' ? 'light' : 'dark'} />
+      <KeyboardAvoidingView 
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'} 
+        style={{ flex: 1 }}
+      >
         <AuthHero
-          height={showForm ? SCREEN_HEIGHT * 0.6 : SCREEN_HEIGHT * 0.85}
-          title="Scholar Elite"
-          subtitle="Precision. Privacy. Perfection."
+          height={showForm || isKeyboardVisible ? SCREEN_HEIGHT * 0.15 : (isTablet ? SCREEN_HEIGHT * 0.88 : SCREEN_HEIGHT * 0.8)}
+          title={showForm || isKeyboardVisible ? "" : "Scholar Elite"}
+          subtitle={showForm || isKeyboardVisible ? "" : "Precision. Privacy. Perfection."}
+          compactMode={showForm || isKeyboardVisible}
         />
 
-        <View className="flex-1 px-8 pb-6 justify-center">
+        <ScrollView contentContainerStyle={{ flexGrow: 1, paddingBottom: 24, paddingHorizontal: 32, justifyContent: 'center' }} showsVerticalScrollIndicator={false}>
           {!showForm ? (
             <Button
               title="Start Now"
@@ -140,33 +160,34 @@ export default function LoginScreen({ navigation, route }: LoginScreenProps) {
                 onForgotPassword={() => navigation.navigate('ForgotPassword')}
                 name=""
                 onNameChange={() => { }}
-              />
-              <CaptchaModal
-                visible={verifying}
-                siteKey={SITE_KEY}
-                onVerify={(token) => {
-                  setCaptchaToken(token);
-                  setIsVerified(true);
-                  setVerifying(false);
-                  setTimeout(() => handleLogin(), 100);
-                }}
-                onError={() => {
-                  setIsVerified(false);
-                  setVerifying(false);
-                }}
-                subtitle="Verifying your session for secure access..."
+                captchaNode={
+                  showCaptchaWidget ? (
+                    <TurnstileCaptcha
+                      siteKey={SITE_KEY}
+                      visible={true}
+                      noContainer={true}
+                      onVerify={(token) => {
+                        setCaptchaToken(token);
+                        setIsVerified(true);
+                        setTimeout(() => setShowCaptchaWidget(false), 5000);
+                      }}
+                      onError={() => setIsVerified(false)}
+                    />
+                  ) : null
+                }
               />
             </View>
           )}
-        </View>
-      </ScrollView>
+        </ScrollView>
+      </KeyboardAvoidingView>
 
       <EliteModal
         visible={modalConfig.visible}
         title={modalConfig.title}
         message={modalConfig.message}
         type={modalConfig.type}
-        onConfirm={modalConfig.onConfirm || (() => setModalConfig({ ...modalConfig, visible: false }))}
+        onConfirm={modalConfig.onConfirm}
+        onClose={() => setModalConfig({ ...modalConfig, visible: false })}
         confirmText="Okay"
       />
     </SafeAreaView>

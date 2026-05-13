@@ -6,9 +6,10 @@ const config = getDefaultConfig(__dirname);
 // Explicitly set the platform to avoid the "expo-platform" header error
 config.resolver.platforms = ['android', 'ios', 'web'];
 
-// 🛡️ Windows Stability Fix: Limit workers to prevent watcher timeouts
-config.maxWorkers = 2; 
 
+
+// 🛡️ Windows Stability Fix: Limit workers and increase stability
+config.maxWorkers = 1; 
 
 module.exports = withNativeWind(config, { 
   input: "./global.css",

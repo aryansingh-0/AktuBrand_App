@@ -18,7 +18,7 @@ export type AuthStackParamList = {
   OTPVerify: { email: string };
   ForgotPassword: undefined;
   ResetPassword: { email: string; otp: string };
-  Privacy: undefined;
+  Privacy: { fromSignup?: boolean } | undefined;
 };
 
 export type AuthenticatedStackParamList = {
@@ -27,7 +27,8 @@ export type AuthenticatedStackParamList = {
   PDFViewer: { title: string; url: string; localUri?: string; showAd?: boolean };
   Notifications: undefined;
   Profile: undefined;
-  Privacy: undefined;
+  Privacy: { fromSignup?: boolean } | undefined;
+
   Support: undefined;
   ContactDev: undefined;
 };

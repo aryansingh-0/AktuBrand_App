@@ -14,6 +14,8 @@ interface LoginFormProps {
   setIsPrivacyAccepted: (val: boolean) => void;
   onPressPrivacy: () => void;
 
+  captchaNode?: React.ReactNode;
+
   onEmailChange: (text: string) => void;
   onPasswordChange: (text: string) => void;
   onNameChange: (text: string) => void;
@@ -39,6 +41,7 @@ export default function LoginForm({
   onSubmit,
   onToggleMode,
   onForgotPassword,
+  captchaNode,
 }: LoginFormProps) {
   const { colors, theme } = useTheme();
   const isDark = theme === 'dark';
@@ -48,7 +51,7 @@ export default function LoginForm({
 
       {/* NAME INPUT */}
       {isRegister && (
-        <View className="mb-4">
+        <View className="mb-3">
           <EliteInput
             icon="person-outline"
             placeholder="Full Name"
@@ -59,7 +62,7 @@ export default function LoginForm({
       )}
 
       {/* EMAIL */}
-      <View className="mb-4">
+      <View className="mb-3">
         <EliteInput
           icon="mail-outline"
           placeholder="Email Address"
@@ -70,7 +73,7 @@ export default function LoginForm({
       </View>
 
       {/* PASSWORD */}
-      <View className="mb-4">
+      <View className="mb-3">
         <EliteInput
           icon="lock-closed-outline"
           placeholder="Password"
@@ -82,7 +85,7 @@ export default function LoginForm({
 
       {/* PRIVACY SECTION */}
       {isRegister && (
-        <View className="flex-row items-start px-2 mb-6" style={{ overflow: 'hidden' }}>
+        <View className="flex-row items-start px-2 mb-4" style={{ overflow: 'hidden' }}>
           <TouchableOpacity
             onPress={() => setIsPrivacyAccepted(!isPrivacyAccepted)}
             activeOpacity={0.7}
@@ -99,7 +102,7 @@ export default function LoginForm({
           </TouchableOpacity>
 
           <View className="ml-3 flex-1">
-            <Text style={{ color: colors.textMuted }} className="text-[11px] leading-4 pb-1">
+            <Text style={{ color: colors.textMuted }} className="text-[10px] leading-4 pb-1">
               I agree to the{' '}
               <Text
                 style={{ color: colors.primary }}
@@ -108,7 +111,7 @@ export default function LoginForm({
               >
                 Privacy Policy & Terms
               </Text>{' '}
-              and acknowledge this is an unofficial platform. I will use it responsibly.
+              to create my secure Scholar Elite account.
             </Text>
           </View>
         </View>
@@ -116,36 +119,35 @@ export default function LoginForm({
 
       {/* FORGOT PASSWORD */}
       {!isRegister && (
-        <TouchableOpacity onPress={onForgotPassword} className="self-end mb-6">
+        <TouchableOpacity onPress={onForgotPassword} className="self-end mb-4">
           <Text style={{ color: colors.primary }} className="text-[11px] font-bold tracking-widest">
             FORGOT PASSWORD?
           </Text>
         </TouchableOpacity>
       )}
 
-      {/* UNOFFICIAL DISCLAIMER */}
-      <View className="mb-4 px-2 items-center">
-        <Text style={{ color: colors.textMuted }} className="text-[9px] font-medium tracking-wide opacity-60 text-center">
-          * This is an independent, unofficial platform and not affiliated with AKTU.
-        </Text>
-      </View>
+
+
+      {/* CAPTCHA SECTION */}
+      {captchaNode && (
+        <View className="mb-4">
+          {captchaNode}
+        </View>
+      )}
 
       {/* SUBMIT BUTTON */}
       <Button
         title={loading ? 'PLEASE WAIT...' : isRegister ? 'CONTINUE' : 'LOGIN'}
         onPress={onSubmit}
         loading={loading}
-        disabled={isRegister && !isPrivacyAccepted}
-        className={`rounded-full py-4 ${isRegister && !isPrivacyAccepted
-          ? 'bg-gray-600'
-          : 'shadow-lg shadow-orange-500/20'
-          }`}
+        className="rounded-full py-4 shadow-lg shadow-orange-500/20"
         textClassName="text-sm font-black tracking-widest"
       />
 
+
       {/* TOGGLE */}
-      <View className="mt-8 items-center pb-10">
-        <Text style={{ color: colors.textMuted }} className="text-[11px] font-medium tracking-wide mb-3">
+      <View className="mt-4 items-center pb-4">
+        <Text style={{ color: colors.textMuted }} className="text-[11px] font-medium tracking-wide mb-2">
           {isRegister ? 'Already have an account?' : 'New here? Create an account'}
         </Text>
 
@@ -153,7 +155,7 @@ export default function LoginForm({
           variant="outlined"
           title={isRegister ? 'Login' : 'Create Account'}
           onPress={onToggleMode}
-          className="rounded-full py-4 w-full"
+          className="rounded-full py-3 w-full"
           textClassName="text-xs font-black uppercase tracking-widest"
         />
       </View>

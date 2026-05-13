@@ -1,7 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { RouteProp, useFocusEffect, useNavigation, useRoute } from '@react-navigation/native';
 import { FlashList } from '@shopify/flash-list';
-import { LinearGradient } from 'expo-linear-gradient';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Dimensions, Text, View } from 'react-native';
 import FileItem from '../components/pyq/FileItem';
@@ -9,7 +8,6 @@ import FolderItem from '../components/pyq/FolderItem';
 import PYQBreadcrumb from '../components/pyq/PYQBreadcrumb';
 import PYQSearchBar from '../components/pyq/PYQSearchBar';
 import AdaptiveBannerAd from '../components/ui/AdaptiveBannerAd';
-import ImageView from '../components/ui/ImageView';
 import NativeAd, { HasNativeAd } from '../components/ui/NativeAd';
 import { useHeader } from '../context/HeaderContext';
 import { useTheme } from '../context/ThemeContext';
@@ -131,21 +129,7 @@ export default function PYQScreen() {
 
   return (
     <View className="flex-1" style={{ backgroundColor: colors.background }}>
-      {/* <View className="px-6 mt-6 mb-8 rounded-[40px] overflow-hidden relative" style={{ height: HERO_HEIGHT }}>
-        <ImageView height={HERO_HEIGHT} source={require('../../assets/customImage/dashboard.webp')} />
-        <LinearGradient
-          colors={['transparent', 'rgba(0,0,0,0.8)']}
-          style={{ position: 'absolute', bottom: 0, left: 0, right: 0, height: '60%' }}
-        />
-        <View className="absolute bottom-10 left-8">
-          <Text className="text-[10px] font-black uppercase tracking-[4px] text-white/50 mb-2">
-            Academic Repository
-          </Text>
-          <Text className="text-3xl font-black text-white tracking-tighter">
-            Previous Papers
-          </Text>
-        </View>
-      </View> */}
+
       <PYQSearchBar value={searchQuery} onChangeText={setSearchQuery} />
 
       <PYQBreadcrumb path={path} searchQuery={searchQuery} onNavigate={setPath} />
@@ -174,13 +158,13 @@ export default function PYQScreen() {
           );
         }}
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ paddingBottom: 160 }}
+        contentContainerStyle={{ paddingBottom: 50 }}
         scrollEventThrottle={16}
         ListHeaderComponent={
           <View>
 
 
-            <View className="mb-10">
+            <View className="mb-5">
               <AdaptiveBannerAd />
             </View>
             <View className="mb-8 px-6 flex-row items-center justify-between">
@@ -207,7 +191,7 @@ export default function PYQScreen() {
           </View>
         }
         ListFooterComponent={
-          <View className="mt-10 mb-10">
+          <View className="mt-5 mb-10">
             <AdaptiveBannerAd />
           </View>
         }

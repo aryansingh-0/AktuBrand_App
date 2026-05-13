@@ -91,7 +91,7 @@ Notifications.setNotificationHandler({
 });
 
 // 🛡️ Request Permissions & Register
-export async function registerForPushNotificationsAsync(): Promise<string | null> {
+export async function registerForPushNotificationsAsync(requestIfNeeded: boolean = true): Promise<string | null> {
   if (Platform.OS === 'android') {
     await Notifications.setNotificationChannelAsync('default', {
       name: 'default',
@@ -105,13 +105,14 @@ export async function registerForPushNotificationsAsync(): Promise<string | null
   const { status: existingStatus } = await Notifications.getPermissionsAsync();
   let finalStatus = existingStatus;
   
-  if (existingStatus !== 'granted') {
+  if (existingStatus !== 'granted' && requestIfNeeded) {
     const { status } = await Notifications.requestPermissionsAsync();
     finalStatus = status;
   }
 
   if (finalStatus !== 'granted') {
-    if (!__DEV__) {
+    // Only show alert if explicitly requested and denied
+    if (requestIfNeeded && !__DEV__) {
       const { Alert, Linking } = require('react-native');
       Alert.alert(
         'Notifications Disabled',

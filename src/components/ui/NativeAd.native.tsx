@@ -1,128 +1,123 @@
-import React, { useRef } from 'react';
-import { View, Text } from 'react-native';
+import React, { useRef, useState } from 'react';
+import { View, Text, Platform } from 'react-native';
 import { useTheme } from '../../context/ThemeContext';
 import { AD_UNIT_IDS, isAdsAvailable } from '../../services/ads';
 
-// 🛡️ Safely import native ad components — if ANY are undefined, disable native ads entirely
-let NativeAdView: any = null;
-let CallToActionView: any = null;
-let IconView: any = null;
-let HeadlineView: any = null;
-let TaglineView: any = null;
-let TestIds: any = { NATIVE: '' };
-
-try {
-  const adsModule = require('react-native-google-mobile-ads');
-  NativeAdView = adsModule.NativeAdView;
-  CallToActionView = adsModule.CallToActionView;
-  IconView = adsModule.IconView;
-  HeadlineView = adsModule.HeadlineView;
-  TaglineView = adsModule.TaglineView;
-  TestIds = adsModule.TestIds || { NATIVE: '' };
-
-
-} catch (e) {
-  console.warn('[NativeAd] Failed to import native ad components:', e);
-}
+// 🛡️ Import native ad components directly from the package
+import NativeAdView, {
+  CallToActionView,
+  IconView,
+  HeadlineView,
+  TaglineView,
+  TestIds
+} from 'react-native-google-mobile-ads';
 
 export const HasNativeAd = !!(NativeAdView && CallToActionView && IconView && HeadlineView && TaglineView);
 
-
 export default function NativeAd() {
-  const { colors } = useTheme();
+  const { colors, theme } = useTheme();
   const nativeAdViewRef = useRef<any>(null);
+  const [adError, setAdError] = useState<string | null>(null);
+  const [isLoaded, setIsLoaded] = useState(false);
 
   // 🛡️ Triple safety: check availability, component existence, and catch any render errors
-  if (!isAdsAvailable || !HasNativeAd) return null;
+  if (!isAdsAvailable || !HasNativeAd) {
+    if (__DEV__) console.warn('[NativeAd] Ads disabled: isAdsAvailable=' + isAdsAvailable + ', HasNativeAd=' + HasNativeAd);
+    return null;
+  }
+
+  if (adError && !__DEV__) return null;
 
   const useTestAds = __DEV__;
-  const testAdId = TestIds.NATIVE || TestIds.NATIVE_ADVANCED || 'ca-app-pub-3940256099942544/2247696110';
+  const testAdId = TestIds.NATIVE || 'ca-app-pub-3940256099942544/2247696110';
   const adUnitId = useTestAds ? testAdId : AD_UNIT_IDS.NATIVE;
 
-
-
-  try {
-    return (
-      <View 
-        className="mb-4"
+  return (
+    <View className="mb-4">
+      <View
+        className="p-5 rounded-3xl border overflow-hidden"
+        style={{ 
+          backgroundColor: theme === 'dark' ? 'rgba(255,255,255,0.02)' : 'rgba(0,0,0,0.01)',
+          borderColor: theme === 'dark' ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.05)',
+          minHeight: isLoaded ? 100 : 0,
+        }}
       >
-        <View
-          className="p-5 rounded-3xl border"
-          style={{ 
-            backgroundColor: colors.surface,
-            borderColor: colors.border,
-            elevation: 3,
-            shadowColor: '#000',
-            shadowOffset: { width: 0, height: 4 },
-            shadowOpacity: 0.15,
-            shadowRadius: 8,
+        <NativeAdView
+          ref={nativeAdViewRef}
+          adUnitID={adUnitId}
+          onAdLoaded={() => {
+            setIsLoaded(true);
+            setAdError(null);
+          }}
+          onAdFailedToLoad={(error: any) => {
+            console.warn('[NativeAd] Failed to load ❌:', error);
+            setAdError(error.message);
           }}
         >
-          <NativeAdView
-            ref={nativeAdViewRef}
-            adUnitID={adUnitId}
-            onAdFailedToLoad={(error: any) => {}}
-          >
-            {/* Header row — matches circular card layout */}
-            <View className="flex-row items-center mb-4">
-              <View 
-                className="h-10 w-10 rounded-full items-center justify-center overflow-hidden"
-                style={{ backgroundColor: `${colors.primary}20` }}
-              >
-                <IconView style={{ width: 40, height: 40, borderRadius: 20 }} />
-              </View>
-              <View className="ml-4 flex-1">
-                <HeadlineView
-                  style={{ color: colors.text, fontSize: 13, fontWeight: '700', lineHeight: 18 }}
-                  numberOfLines={2}
-                />
+          {/* Header row — matches circular card layout */}
+          <View className="flex-row items-center mb-4">
+            <View 
+              className="h-10 w-10 rounded-full items-center justify-center overflow-hidden"
+              style={{ backgroundColor: `${colors.primary}20` }}
+            >
+              <IconView style={{ width: 40, height: 40, borderRadius: 20 }} />
+            </View>
+            <View className="ml-4 flex-1">
+              <HeadlineView
+                style={{ color: colors.text, fontSize: 13, fontWeight: '700', lineHeight: 18 }}
+                numberOfLines={2}
+              />
+              <View className="flex-row items-center mt-0.5">
+                <View
+                  style={{
+                    paddingHorizontal: 5,
+                    paddingVertical: 1,
+                    borderWidth: 1,
+                    borderRadius: 4,
+                    borderColor: '#f59e0b',
+                    marginRight: 8
+                  }}
+                >
+                  <Text style={{ fontSize: 7, color: '#f59e0b', fontWeight: '900', letterSpacing: 0.5 }}>AD</Text>
+                </View>
                 <Text className="text-[9px] font-black uppercase tracking-widest" style={{ color: colors.textMuted }}>
                   Sponsored
                 </Text>
               </View>
-              {/* Ad Badge */}
-              <View
-                style={{
-                  paddingHorizontal: 6,
-                  paddingVertical: 2,
-                  borderWidth: 1,
-                  borderRadius: 6,
-                  borderColor: colors.primary,
-                }}
-              >
-                <Text style={{ fontSize: 8, color: colors.primary, fontWeight: '900', letterSpacing: 1 }}>AD</Text>
-              </View>
             </View>
+          </View>
 
-            {/* Description — matches circular title area */}
-            <TaglineView
-              style={{ color: colors.textMuted, fontSize: 12, lineHeight: 18, marginBottom: 16 }}
-              numberOfLines={2}
-            />
+          {/* Description — matches circular title area */}
+          <TaglineView
+            style={{ color: colors.textMuted, fontSize: 12, lineHeight: 18, marginBottom: 16 }}
+            numberOfLines={2}
+          />
 
-            {/* CTA Button — matches circular "Open Link" style */}
-            <CallToActionView
-              style={{
-                backgroundColor: colors.primary,
-                borderRadius: 16,
-                height: 44,
-                justifyContent: 'center',
-                alignItems: 'center',
-              }}
-              textStyle={{
-                color: '#fff',
-                fontSize: 10,
-                fontWeight: '900',
-                textTransform: 'uppercase',
-                letterSpacing: 2,
-              }}
-            />
-          </NativeAdView>
-        </View>
+          {/* CTA Button — matches circular "Open Link" style */}
+          <CallToActionView
+            style={{
+              backgroundColor: colors.primary,
+              borderRadius: 16,
+              height: 44,
+              justifyContent: 'center',
+              alignItems: 'center',
+            }}
+            textStyle={{
+              color: '#fff',
+              fontSize: 10,
+              fontWeight: '900',
+              textTransform: 'uppercase',
+              letterSpacing: 2,
+            }}
+          />
+        </NativeAdView>
+        
+        {adError && __DEV__ && (
+          <View className="mt-2 p-2 bg-red-500/10 rounded-lg">
+            <Text className="text-[8px] text-red-500 font-mono">Dev Error: {adError}</Text>
+          </View>
+        )}
       </View>
-    );
-  } catch (e) {
-    console.warn('[NativeAd] Render error:', e);
-    return null;
-  }
+    </View>
+  );
 }

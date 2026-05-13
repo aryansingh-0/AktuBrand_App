@@ -53,7 +53,7 @@ export default function InteractiveTabBar({ state, descriptors, navigation }: Ma
         styles.container,
         {
           borderWidth: 1,
-          borderColor: theme === 'dark' ? 'rgba(255, 255, 255, 0.41)' : 'rgba(255,255,255,0.5)',
+          borderColor: theme === 'dark' ? 'rgba(255, 255, 255, 0.12)' : 'rgba(0, 0, 0, 0.1)',
         }
       ]}>
         <BlurView

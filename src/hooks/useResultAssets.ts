@@ -16,14 +16,23 @@ export function useResultAssets() {
       try {
         const dataMap: Record<string, string> = {};
         for (const [name, value] of Object.entries(LOCAL_ASSETS)) {
-          const asset = Asset.fromModule(value);
-          await asset.downloadAsync();
-          const base64 = await FileSystem.readAsStringAsync(asset.localUri || asset.uri, { encoding: 'base64' });
-          dataMap[name] = `data:${name.endsWith('.jpg') ? 'image/jpeg' : 'image/png'};base64,${base64}`;
+          try {
+            const asset = Asset.fromModule(value);
+            if (!asset.downloaded) {
+              await asset.downloadAsync();
+            }
+            const localUri = asset.localUri || asset.uri;
+            if (localUri) {
+              const base64 = await FileSystem.readAsStringAsync(localUri, { encoding: 'base64' });
+              dataMap[name] = `data:${name.endsWith('.jpg') ? 'image/jpeg' : 'image/png'};base64,${base64}`;
+            }
+          } catch (assetErr) {
+            console.warn(`Failed to load asset ${name}:`, assetErr);
+          }
         }
         setAssetDataMap(dataMap);
       } catch (err) {
-        console.error('Asset Load Error:', err);
+        console.error('Global Asset Load Error:', err);
       } finally {
         setAssetsLoaded(true);
       }

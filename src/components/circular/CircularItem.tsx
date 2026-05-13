@@ -1,7 +1,14 @@
 import { Ionicons } from '@expo/vector-icons';
-import React from 'react';
+import React, { useEffect } from 'react';
 import { Text, TouchableOpacity, View } from 'react-native';
-import Animated, { FadeInDown } from 'react-native-reanimated';
+import Animated, {
+  FadeInDown,
+  useAnimatedStyle,
+  useSharedValue,
+  withRepeat,
+  withSequence,
+  withTiming
+} from 'react-native-reanimated';
 import { useTheme } from '../../context/ThemeContext';
 
 interface CircularItemProps {
@@ -9,23 +16,55 @@ interface CircularItemProps {
   index: number;
   activeTab: 'all' | 'saved';
   isSaved: boolean;
+  isLatest?: boolean;
   onPress: (item: any) => void;
   onShare: (item: any) => void;
   onSave: (item: any) => void;
   onRemove?: (id: string) => void;
 }
 
-const CircularItem: React.FC<CircularItemProps> = ({
+const CircularItem: React.FC<CircularItemProps> = React.memo(({
   item,
   index,
   activeTab,
   isSaved,
+  isLatest,
   onPress,
   onShare,
   onSave,
   onRemove,
 }) => {
   const { colors, theme } = useTheme();
+
+  // ✨ Pulsing Animation for NEW badge
+  const pulseScale = useSharedValue(1);
+  const pulseOpacity = useSharedValue(1);
+
+  useEffect(() => {
+    if (isLatest) {
+      pulseScale.value = withRepeat(
+        withSequence(
+          withTiming(1.1, { duration: 600 }),
+          withTiming(1, { duration: 600 })
+        ),
+        -1, // infinite
+        true // reverse
+      );
+      pulseOpacity.value = withRepeat(
+        withSequence(
+          withTiming(0.8, { duration: 600 }),
+          withTiming(1, { duration: 600 })
+        ),
+        -1,
+        true
+      );
+    }
+  }, [isLatest]);
+
+  const animatedBadgeStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: pulseScale.value }],
+    opacity: pulseOpacity.value,
+  }));
 
   if (!item) return null;
 
@@ -38,30 +77,48 @@ const CircularItem: React.FC<CircularItemProps> = ({
       className="mb-6"
     >
       <View
-        className="overflow-hidden rounded-[32px]"
+        className="overflow-hidden rounded-2xl"
         style={{
-          backgroundColor: theme === 'dark' ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.02)',
+          backgroundColor: theme === 'dark' ? 'rgba(255,255,255,0.02)' : 'rgba(0,0,0,0.01)',
           borderWidth: 1,
-          borderColor: theme === 'dark' ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.05)',
+          borderColor: theme === 'dark' ? 'rgba(255,255,255,0.15)' : 'rgba(0,0,0,0.1)',
+          elevation: 0,
         }}
       >
         <View className="p-6">
           <View className="flex-row items-center mb-5">
             <View
               className="h-9 w-9 rounded-full items-center justify-center"
-              style={{ backgroundColor: activeTab === 'saved' ? '#3b82f620' : `${colors.primary}20` }}
+              style={{ backgroundColor: activeTab === 'saved' ? '#3b82f620' : (`${colors.primary}20`) }}
             >
-              <Ionicons 
-                name={activeTab === 'saved' ? "bookmark" : "notifications"} 
-                size={16} 
-                color={activeTab === 'saved' ? '#3b82f6' : colors.primary} 
+              <Ionicons
+                name={activeTab === 'saved' ? "bookmark" : "notifications"}
+                size={16}
+                color={activeTab === 'saved' ? '#3b82f6' : colors.primary}
               />
             </View>
             <View className="ml-3 flex-1">
-              <Text className="text-[10px] font-black uppercase tracking-[2px]" style={{ color: colors.primary }}>
+              <Text className="text-[10px] font-black uppercase tracking-[2px]" style={{ color: activeTab === 'saved' ? '#3b82f6' : colors.primary }}>
                 {activeTab === 'all' ? 'Official Release' : 'Stored Locally'}
               </Text>
             </View>
+
+            {isLatest && (activeTab === 'all') && (
+              <Animated.View
+                style={[
+                  animatedBadgeStyle,
+                  {
+                    backgroundColor: '#ef4444',
+                  }
+                ]}
+                className="px-2 py-0.5 rounded-full mr-2"
+              >
+                <Text className="text-[8px] font-black text-white uppercase tracking-[1px]">
+                  NEW
+                </Text>
+              </Animated.View>
+            )}
+
             {activeTab === 'saved' && onRemove && (
               <TouchableOpacity onPress={() => onRemove(item.id)} className="p-2">
                 <Ionicons name="trash-outline" size={18} color="#ef4444" />
@@ -69,8 +126,8 @@ const CircularItem: React.FC<CircularItemProps> = ({
             )}
           </View>
 
-          <Text 
-            className="text-base font-bold leading-6 mb-4" 
+          <Text
+            className="text-base font-bold leading-6 mb-4"
             style={{ color: colors.text }}
             numberOfLines={3}
           >
@@ -117,23 +174,24 @@ const CircularItem: React.FC<CircularItemProps> = ({
           onPress={() => onPress(item)}
           activeOpacity={0.8}
           className="py-4 items-center justify-center flex-row"
-          style={{ 
-            backgroundColor: theme === 'dark' ? 'rgba(255, 255, 255, 0.05)' : 'rgba(255, 255, 255, 0.9)',
+          style={{
+            backgroundColor: theme === 'dark' ? 'rgba(255, 255, 255, 0.04)' : 'rgba(0, 0, 0, 0.02)',
             borderTopWidth: 1,
-            borderTopColor: theme === 'dark' ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.03)',
+            borderTopColor: theme === 'dark' ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.05)',
           }}
         >
-          <Text 
-            className="text-[10px] font-black uppercase tracking-[3px] mr-2" 
+          <Text
+            className="text-[10px] font-black uppercase tracking-[3px] mr-2"
             style={{ color: colors.primary }}
           >
-            View Document
+            View Circular
           </Text>
-          <Ionicons name="arrow-forward" size={14} color={colors.primary} />
+          <Ionicons className='-rotate-45' name="arrow-forward" size={14} color={colors.primary} />
         </TouchableOpacity>
+
       </View>
     </Animated.View>
   );
-};
+});
 
 export default CircularItem;

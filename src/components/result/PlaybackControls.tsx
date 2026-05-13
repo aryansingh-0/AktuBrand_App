@@ -8,6 +8,7 @@ interface PlaybackControlsProps {
   onSkipBack: () => void;
   onSkipForward: () => void;
   loading?: boolean;
+  disabled?: boolean;
 }
 
 import { useTheme } from '../../context/ThemeContext';
@@ -20,6 +21,7 @@ export default function PlaybackControls({
   onSkipBack,
   onSkipForward,
   loading = false,
+  disabled = false,
 }: PlaybackControlsProps) {
   const { colors } = useTheme();
 
@@ -36,12 +38,12 @@ export default function PlaybackControls({
         <TouchableOpacity
           onPress={onFetch}
           activeOpacity={0.85}
-          disabled={loading}
+          disabled={loading || disabled}
           className="w-[68px] h-[68px] rounded-full items-center justify-center shadow-lg"
           style={{
             backgroundColor: colors.primary,
             shadowColor: colors.primary,
-            opacity: loading ? 0.7 : 1,
+            opacity: (loading || disabled) ? 0.6 : 1,
           }}
         >
           {loading ? (

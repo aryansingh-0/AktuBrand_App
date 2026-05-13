@@ -10,11 +10,11 @@ import AuthHero from '../components/auth/AuthHero';
 import OTPForm from '../components/auth/OTPForm';
 import CelebrationModal from '../components/auth/CelebrationModal';
 import EliteModal from '../components/ui/EliteModal';
+import TurnstileCaptcha from '../components/ui/TurnstileCaptcha';
 import { verifyOTP, resendOTP } from '../services/api';
 import { AuthStackParamList } from '../types/navigation';
 
 const { height: SCREEN_HEIGHT } = Dimensions.get('window');
-const COOLDOWN_SECONDS = 180; // 3 minutes
 
 interface OTPVerifyScreenProps {
   navigation: StackNavigationProp<AuthStackParamList, 'OTPVerify'>;
@@ -30,43 +30,17 @@ export default function OTPVerifyScreen({ route, navigation }: OTPVerifyScreenPr
   const [loading, setLoading] = useState(false);
   const [resending, setResending] = useState(false);
   const [showCelebration, setShowCelebration] = useState(false);
-  const [cooldown, setCooldown] = useState(COOLDOWN_SECONDS); // Start with cooldown since OTP was just sent
   const [alertConfig, setAlertConfig] = useState({ visible: false, title: '', message: '', type: 'info' as any });
+
+  const SITE_KEY = '0x4AAAAAADK_DobzBb3LLGH6';
+
+  const [isVerified, setIsVerified] = useState(false);
+  const [captchaToken, setCaptchaToken] = useState<string | null>(null);
+  const [showCaptchaWidget, setShowCaptchaWidget] = useState(true);
 
   const scaleAnim = useRef(new Animated.Value(0)).current;
   const opacityAnim = useRef(new Animated.Value(0)).current;
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
-
-  // Start the initial cooldown timer on mount (OTP was already sent to get here)
-  useEffect(() => {
-    timerRef.current = setInterval(() => {
-      setCooldown((prev) => {
-        if (prev <= 1) {
-          if (timerRef.current) clearInterval(timerRef.current);
-          return 0;
-        }
-        return prev - 1;
-      });
-    }, 1000);
-
-    return () => {
-      if (timerRef.current) clearInterval(timerRef.current);
-    };
-  }, []);
-
-  const startCooldown = useCallback(() => {
-    setCooldown(COOLDOWN_SECONDS);
-    if (timerRef.current) clearInterval(timerRef.current);
-    timerRef.current = setInterval(() => {
-      setCooldown((prev) => {
-        if (prev <= 1) {
-          if (timerRef.current) clearInterval(timerRef.current);
-          return 0;
-        }
-        return prev - 1;
-      });
-    }, 1000);
-  }, []);
 
   const startCelebration = () => {
     setShowCelebration(true);
@@ -76,55 +50,90 @@ export default function OTPVerifyScreen({ route, navigation }: OTPVerifyScreenPr
     ]).start();
   };
 
-  const handleVerify = async () => {
-    if (otp.length < 4) {
-      setAlertConfig({
-        visible: true,
-        title: 'Invalid OTP',
-        message: 'Please enter the complete OTP code sent to your Gmail.',
-        type: 'warning'
-      });
-      return;
-    }
+  // ─── Core verify logic (called with a guaranteed token) ──────────────────
+  const executeVerify = async () => {
     setLoading(true);
     try {
-      if (isReset) navigation.navigate('ResetPassword', { email, otp });
-      else { 
-        await verifyOTP(email, otp); 
-        startCelebration(); 
+      if (isReset) {
+        navigation.navigate('ResetPassword', { email, otp });
+      } else {
+        await verifyOTP(email, otp, captchaToken || '');
+        startCelebration();
       }
     } catch (e: any) {
       setAlertConfig({
         visible: true,
         title: 'Verification Failed',
         message: e.message || 'The OTP code is incorrect or has expired.',
-        type: 'error'
+        type: 'error',
       });
-    } finally {
       setLoading(false);
+      setIsVerified(false);
+      setCaptchaToken(null);
     }
   };
 
-  const handleResend = async () => {
+  // ─── Core resend logic (called with a guaranteed token) ──────────────────
+  const executeResend = async () => {
     setResending(true);
     try {
-      await resendOTP(email);
-      startCooldown();
+      await resendOTP(email, captchaToken || '');
       setAlertConfig({
         visible: true,
         title: 'OTP Resent',
         message: 'A fresh security code has been sent to your Gmail inbox.',
-        type: 'success'
+        type: 'success',
       });
     } catch (e: any) {
       setAlertConfig({
         visible: true,
         title: 'Resend Failed',
         message: e.message || 'Unable to resend OTP at this moment.',
-        type: 'error'
+        type: 'error',
       });
+    } finally {
+      setResending(false);
+      setIsVerified(false);
+      setCaptchaToken(null);
     }
-    finally { setResending(false); }
+  };
+
+  // ─── Public handlers (called by the UI buttons) ───────────────────────────
+  const handleVerify = () => {
+    if (otp.length < 4) {
+      setAlertConfig({
+        visible: true,
+        title: 'Invalid OTP',
+        message: 'Please enter the complete OTP code sent to your Gmail.',
+        type: 'warning',
+      });
+      return;
+    }
+
+    if (!isVerified || !captchaToken) {
+      setAlertConfig({
+        visible: true,
+        title: 'Verification Required',
+        message: 'Please complete the security check before verifying.',
+        type: 'warning',
+      });
+      return;
+    }
+
+    executeVerify();
+  };
+
+  const handleResend = () => {
+    if (!isVerified || !captchaToken) {
+      setAlertConfig({
+        visible: true,
+        title: 'Verification Required',
+        message: 'Please complete the security check before resending.',
+        type: 'warning',
+      });
+      return;
+    }
+    executeResend();
   };
 
   return (
@@ -143,11 +152,27 @@ export default function OTPVerifyScreen({ route, navigation }: OTPVerifyScreenPr
           onChange={setOtp}
           loading={loading}
           resending={resending}
-          cooldown={cooldown}
+          cooldown={0}
           onVerify={handleVerify}
           onResend={handleResend}
           onBack={() => navigation.goBack()}
+          captchaNode={
+            showCaptchaWidget ? (
+              <TurnstileCaptcha
+                siteKey={SITE_KEY}
+                visible={true}
+                noContainer={true}
+                onVerify={(token) => {
+                  setCaptchaToken(token);
+                  setIsVerified(true);
+                  setTimeout(() => setShowCaptchaWidget(false), 5000);
+                }}
+                onError={() => setIsVerified(false)}
+              />
+            ) : null
+          }
         />
+
 
         <View className="pb-8 items-center">
           <Text style={{ color: colors.primary, opacity: 0.2 }} className="text-[9px] font-bold tracking-[3px]">AKTU BRAND - PREMIUM SERIES</Text>

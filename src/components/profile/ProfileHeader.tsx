@@ -45,7 +45,7 @@ export default function ProfileHeader({ user }: ProfileHeaderProps) {
           style={{ backgroundColor: colors.surface, borderColor: colors.border }}
         >
           <Image
-            source={user?.gender === 'boy' ? BOY_IMG : GIRL_IMG}
+            source={user?.gender === 'girl' ? GIRL_IMG : BOY_IMG}
             style={{ width: '100%', height: '100%' }}
             resizeMode="cover"
           />
@@ -99,7 +99,7 @@ export default function ProfileHeader({ user }: ProfileHeaderProps) {
         <View style={{ width: 1, height: 40, backgroundColor: colors.border }} />
 
         <View className="items-center">
-          <Text className="text-3xl font-black" style={{ color: colors.primary }}>{user?.gender === 'boy' ? 'B' : 'G'}</Text>
+          <Text className="text-3xl font-black" style={{ color: colors.primary }}>{user?.gender === 'girl' ? 'G' : 'B'}</Text>
           <Text className="text-[10px] font-black tracking-[2px] mt-2 uppercase" style={{ color: colors.textMuted }}>Persona</Text>
         </View>
       </View>

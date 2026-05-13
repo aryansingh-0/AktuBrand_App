@@ -106,16 +106,22 @@ export function useResultLogic(rollNo: string, forceRefreshParam: boolean, initi
         setModalConfig(prev => ({ ...prev, visible: false }));
         setLoading(true);
 
-        if (!localCaptchaToken && !initialCaptchaToken) {
-          // Show ad first, then show captcha
-          showInterstitialAd(() => {
-            setShowCaptcha(true);
-          });
-          return;
-        }
-
-        fetchResultData(true);
+        // Always clear existing token to force a fresh captcha challenge
+        setLocalCaptchaToken(null);
+        
+        // Show ad first, then show captcha
+        showInterstitialAd(() => {
+          setShowCaptcha(true);
+        });
       }
+    });
+  };
+
+  const handleRetry = () => {
+    // If it was a force refresh or it failed, we should probably ask for captcha again
+    setLocalCaptchaToken(null);
+    showInterstitialAd(() => {
+      setShowCaptcha(true);
     });
   };
 
@@ -151,6 +157,7 @@ export function useResultLogic(rollNo: string, forceRefreshParam: boolean, initi
     setModalConfig,
     fetchResultData,
     handleRefresh,
+    handleRetry,
     handleDeleteCache,
     setLoading
   };

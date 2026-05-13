@@ -1,15 +1,28 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Text, TouchableOpacity, View } from 'react-native';
+import TurnstileCaptcha from '../ui/TurnstileCaptcha';
 
 interface ResultErrorProps {
   error: string;
   onRetry: () => void;
   onSupport: () => void;
+  showCaptcha?: boolean;
+  SITE_KEY?: string;
+  onVerify?: (token: string) => void;
+  onCaptchaError?: () => void;
 }
 
 import { useTheme } from '../../context/ThemeContext';
 
-export default function ResultError({ error, onRetry, onSupport }: ResultErrorProps) {
+export default function ResultError({ 
+  error, 
+  onRetry, 
+  onSupport,
+  showCaptcha = false,
+  SITE_KEY = '',
+  onVerify = () => {},
+  onCaptchaError = () => {},
+}: ResultErrorProps) {
   const { colors } = useTheme();
 
   return (
@@ -36,18 +49,31 @@ export default function ResultError({ error, onRetry, onSupport }: ResultErrorPr
       >
         {error}
       </Text>
+
+      {showCaptcha && (
+        <View style={{ width: '100%', marginTop: 20 }}>
+          <TurnstileCaptcha
+            siteKey={SITE_KEY}
+            onVerify={onVerify}
+            onError={onCaptchaError}
+          />
+        </View>
+      )}
+
       <TouchableOpacity
         style={{
-          marginTop: 32,
+          marginTop: showCaptcha ? 16 : 32,
           backgroundColor: colors.primary,
           paddingHorizontal: 40,
           paddingVertical: 16,
           borderRadius: 50,
+          opacity: showCaptcha ? 0.6 : 1,
         }}
         onPress={onRetry}
+        disabled={showCaptcha}
       >
         <Text style={{ color: '#ffffff', fontWeight: '900', letterSpacing: 1.5, fontSize: 12 }}>
-          RETRY FETCH
+          {showCaptcha ? 'VERIFY & FETCH' : 'RETRY FETCH'}
         </Text>
       </TouchableOpacity>
     </View>

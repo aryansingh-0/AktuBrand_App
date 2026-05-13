@@ -18,15 +18,36 @@ module.exports = function withAndroidManifestFix(config) {
       manifest.$['xmlns:tools'] = 'http://schemas.android.com/tools';
     }
 
-    // Add tools:replace to the <application> tag to fix merge conflicts
+    // Fix allowBackup conflict (common with Google Sign-In / AdMob)
     const application = manifest.application?.[0];
     if (application) {
-      // Fix allowBackup conflict (common with Google Sign-In / AdMob)
       if (!application.$['tools:replace']) {
         application.$['tools:replace'] = 'android:allowBackup';
+      } else if (!application.$['tools:replace'].includes('android:allowBackup')) {
+        application.$['tools:replace'] += ',android:allowBackup';
       }
-      // Explicitly set allowBackup
       application.$['android:allowBackup'] = 'false';
+
+      // 📱 Android 16 Foldable / Large Screen Compliance:
+      // Remove strict PORTRAIT orientation locks to satisfy Google Play Console warnings.
+      const activities = application.activity || [];
+      
+      // 1. Fix GMS Barcode Scanner Activity
+      const gmsActivityName = "com.google.mlkit.vision.codescanner.internal.GmsBarcodeScanningDelegateActivity";
+      let gmsActivity = activities.find(a => a.$['android:name'] === gmsActivityName);
+      if (!gmsActivity) {
+        gmsActivity = { $: { 'android:name': gmsActivityName } };
+        activities.push(gmsActivity);
+      }
+      gmsActivity.$['android:screenOrientation'] = 'unspecified';
+      if (!gmsActivity.$['tools:replace']) gmsActivity.$['tools:replace'] = '';
+      if (!gmsActivity.$['tools:replace'].includes('android:screenOrientation')) {
+        gmsActivity.$['tools:replace'] = gmsActivity.$['tools:replace'] 
+          ? gmsActivity.$['tools:replace'] + ',android:screenOrientation' 
+          : 'android:screenOrientation';
+      }
+
+      // 2. We don't override MainActivity here because Expo controls it via app.json
     }
 
     return config;

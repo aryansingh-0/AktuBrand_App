@@ -2,6 +2,7 @@ import { createMaterialTopTabNavigator } from '@react-navigation/material-top-ta
 import { DefaultTheme, NavigationContainer } from '@react-navigation/native';
 import { CardStyleInterpolators, createStackNavigator } from '@react-navigation/stack';
 import * as NavigationBar from 'expo-navigation-bar';
+import * as ScreenOrientation from 'expo-screen-orientation';
 import { usePreventScreenCapture } from 'expo-screen-capture';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
@@ -13,6 +14,7 @@ import "./global.css";
 
 
 import { initializeAds, isAdBlockerDetected } from './src/services/ads';
+import { navigationRef, setGlobalAppReady } from './src/services/navigation';
 
 
 // 🔔 Notification initialization is handled by NotificationProvider internally
@@ -31,6 +33,7 @@ import { HeaderProvider } from './src/context/HeaderContext';
 import { NotificationProvider } from './src/context/NotificationContext';
 import { SavedProvider } from './src/context/SavedContext';
 import { ThemeProvider, useTheme } from './src/context/ThemeContext';
+import { UIProvider, setGlobalOfflineHandler, useUI } from './src/context/UIContext';
 
 // Screens
 import CheckResultScreen from './src/screens/CheckResultScreen';
@@ -39,7 +42,6 @@ import ContactDevScreen from './src/screens/ContactDevScreen';
 import ForgotPasswordScreen from './src/screens/ForgotPasswordScreen';
 import HomeScreen from './src/screens/HomeScreen';
 import LoginScreen from './src/screens/LoginScreen';
-import NotificationsScreen from './src/screens/NotificationsScreen';
 import OTPVerifyScreen from './src/screens/OTPVerifyScreen';
 import PDFViewerScreen from './src/screens/PDFViewerScreen';
 import PrivacyScreen from './src/screens/PrivacyScreen';
@@ -166,7 +168,9 @@ const AuthNavigator = React.memo(() => {
       <AuthStack.Screen name="ForgotPassword" component={ForgotPasswordScreen} />
       <AuthStack.Screen name="OTPVerify" component={OTPVerifyScreen} />
       <AuthStack.Screen name="ResetPassword" component={ResetPasswordScreen} />
+      <AuthStack.Screen name="Privacy" component={PrivacyScreen} />
     </AuthStack.Navigator>
+
   );
 });
 
@@ -175,13 +179,13 @@ const AuthenticatedNavigator = React.memo(() => {
     <AppStack.Navigator
       initialRouteName="Main"
       screenOptions={{
-        header: () => <Header />,
+        header: (props) => <Header {...props} />,
+
         cardStyleInterpolator: CardStyleInterpolators.forHorizontalIOS,
       }}
     >
       <AppStack.Screen name="Main" component={MainTabs} />
       <AppStack.Screen name="PDFViewer" component={PDFViewerScreen} />
-      <AppStack.Screen name="Notifications" component={NotificationsScreen} />
       <AppStack.Screen name="Profile" component={ProfileScreen} />
       <AppStack.Screen name="Privacy" component={PrivacyScreen} />
       <AppStack.Screen name="ContactDev" component={ContactDevScreen} />
@@ -196,15 +200,18 @@ function RootNavigator() {
   const [showAdBlockerModal, setShowAdBlockerModal] = useState(false);
 
   useEffect(() => {
+    // 🎨 Hide the native static splash screen immediately so our JS Cinematic LoadingScreen is visible!
+    SplashScreen.hideAsync().catch(() => {});
+
     if (!loading) {
       if (isAdBlockerDetected) {
         setShowAdBlockerModal(true);
       }
       
-      // 🛡️ Stability Guard: Ensure the cinematic loading sequence (2.5s) completes
+      // 🛡️ Stability Guard: Keep the cinematic loading sequence visible for 3.1s
       const timer = setTimeout(() => {
-        SplashScreen.hideAsync().catch(() => {});
         setAppReady(true);
+        setGlobalAppReady(true);
       }, 3100);
       
       return () => clearTimeout(timer);
@@ -226,6 +233,14 @@ function RootNavigator() {
   return user?.token ? <AuthenticatedNavigator /> : <AuthNavigator />;
 }
 
+function GlobalHandlerRegister() {
+  const { showOfflineModal } = useUI();
+  useEffect(() => {
+    setGlobalOfflineHandler(showOfflineModal);
+  }, [showOfflineModal]);
+  return null;
+}
+
 
 
 
@@ -234,18 +249,23 @@ export default function App() {
   usePreventScreenCapture();
   
   useEffect(() => {
+    // Lock the orientation to portrait dynamically for phones to prevent UI breakage.
+    // This allows the Android Manifest to remain unrestricted for Android 16 foldable compliance.
+    ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.PORTRAIT_UP).catch(() => {});
     SplashScreen.preventAutoHideAsync().catch(() => {});
   }, []);
 
   return (
     <ThemeProvider>
-      <SafeAreaProvider>
-        <AuthProvider>
-          <HeaderProvider>
-            <AppContent />
-          </HeaderProvider>
-        </AuthProvider>
-      </SafeAreaProvider>
+      <UIProvider>
+        <SafeAreaProvider>
+          <AuthProvider>
+            <HeaderProvider>
+              <AppContent />
+            </HeaderProvider>
+          </AuthProvider>
+        </SafeAreaProvider>
+      </UIProvider>
     </ThemeProvider>
   );
 }
@@ -255,9 +275,11 @@ function AppContent() {
   useEffect(() => {
     initializeAds().catch(err => {});
     
+    // Note: Android 15 Edge-to-Edge is enabled globally in app.json.
+    // Avoid calling NavigationBar.setBackgroundColorAsync here as it triggers
+    // a deprecation warning in Google Play Console for Android 15.
     if (Platform.OS === 'android') {
       try {
-        NavigationBar.setBackgroundColorAsync('transparent').catch(() => {});
         NavigationBar.setButtonStyleAsync(theme === 'dark' ? 'light' : 'dark').catch(() => {});
       } catch (e) {}
     }
@@ -265,7 +287,11 @@ function AppContent() {
 
   return (
     <GestureHandlerRootView style={{ flex: 1, backgroundColor: colors.background }}>
-      <NavigationContainer theme={theme === 'dark' ? DarkTheme : LightTheme}>
+      <GlobalHandlerRegister />
+      <NavigationContainer 
+        ref={navigationRef}
+        theme={theme === 'dark' ? DarkTheme : LightTheme}
+      >
         <StatusBar style={theme === 'dark' ? 'light' : 'dark'} />
         <NotificationProvider>
           <SavedProvider>

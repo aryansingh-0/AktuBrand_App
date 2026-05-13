@@ -2,13 +2,13 @@
   "expo": {
     "name": "AKTU BRAND",
     "slug": "AKTU-BRAND",
-    "version": "1.1.0",
+    "version": "1.1.2",
     "jsEngine": "hermes",
     "platforms": [
       "android",
       "ios"
     ],
-    "orientation": "portrait",
+    "orientation": "default",
     "icon": "./assets/images/icon.png",
     "scheme": "aktuapp",
     "userInterfaceStyle": "automatic",
@@ -23,7 +23,7 @@
     "android": {
       "package": "com.aktubrand",
       "googleServicesFile": "./google-services.json",
-      "versionCode": 10,
+      "versionCode": 12,
       "edgeToEdgeEnabled": true,
       "softwareKeyboardLayoutMode": "resize",
       "predictiveBackGestureEnabled": false,
@@ -60,7 +60,6 @@
       ],
       "expo-asset",
       "expo-dev-client",
-      "expo-web-browser",
       [
         "expo-notifications",
         {
@@ -86,6 +85,7 @@
         }
       ],
       "./plugins/withAndroidManifestFix",
+      "./plugins/withApkSplits",
       "@react-native-firebase/app"
     ],
     "updates": {

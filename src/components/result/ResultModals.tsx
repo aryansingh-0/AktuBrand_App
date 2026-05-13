@@ -1,16 +1,7 @@
-import React from 'react';
-import { View, Text, StyleSheet, Modal } from 'react-native';
-import TurnstileCaptcha from '../ui/TurnstileCaptcha';
+import { StyleSheet } from 'react-native';
 import EliteModal from '../ui/EliteModal';
-import { useTheme } from '../../context/ThemeContext';
 
 interface ResultModalsProps {
-  showCaptcha: boolean;
-  loading: boolean;
-  isFromCache: boolean;
-  SITE_KEY: string;
-  onVerify: (token: string) => void;
-  onCaptchaError: () => void;
   modalConfig: {
     visible: boolean;
     title: string;
@@ -22,41 +13,12 @@ interface ResultModalsProps {
 }
 
 export default function ResultModals({
-  showCaptcha,
-  loading,
-  isFromCache,
-  SITE_KEY,
-  onVerify,
-  onCaptchaError,
   modalConfig,
   onCloseModal,
 }: ResultModalsProps) {
-  const { colors, theme } = useTheme();
 
   return (
     <>
-      <Modal visible={showCaptcha} transparent animationType="fade">
-        <View style={styles.overlay}>
-          <View style={[styles.glassCard, { backgroundColor: colors.surface + 'CC' }]}>
-            <Text style={[styles.title, { color: colors.text }]}>Secure Verification</Text>
-          <Text style={[styles.subtitle, { color: colors.textMuted }]}>
-              Verifying your connection to the AKTU portal...
-            </Text>
-            
-            <View style={styles.captchaWrapper}>
-              <TurnstileCaptcha
-                siteKey={SITE_KEY}
-                visible={showCaptcha}
-                onVerify={onVerify}
-                onError={onCaptchaError}
-              />
-            </View>
-            
-            <Text style={styles.footerText}>Powered by Cloudflare Turnstile</Text>
-          </View>
-        </View>
-      </Modal>
-
       <EliteModal
         visible={modalConfig.visible}
         title={modalConfig.title}

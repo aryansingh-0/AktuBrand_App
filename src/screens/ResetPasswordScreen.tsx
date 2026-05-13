@@ -1,7 +1,7 @@
 import { RouteProp } from '@react-navigation/native';
 import { StackNavigationProp } from '@react-navigation/stack';
 import { StatusBar } from 'expo-status-bar';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Dimensions, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTheme } from '../context/ThemeContext';
@@ -10,6 +10,7 @@ import AuthHero from '../components/auth/AuthHero';
 import Button from '../components/ui/Button';
 import EliteInput from '../components/ui/EliteInput';
 import EliteModal, { EliteModalType } from '../components/ui/EliteModal';
+import TurnstileCaptcha from '../components/ui/TurnstileCaptcha';
 import { resetPassword } from '../services/api';
 import { AuthStackParamList } from '../types/navigation';
 
@@ -21,6 +22,10 @@ export default function ResetPasswordScreen({ route, navigation }: { route: Rout
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [loading, setLoading] = useState(false);
+  const [isVerified, setIsVerified] = useState(false);
+  const [captchaToken, setCaptchaToken] = useState<string | null>(null);
+  const [showCaptchaWidget, setShowCaptchaWidget] = useState(true);
+  const SITE_KEY = '0x4AAAAAADK_DobzBb3LLGH6';
   const [modalConfig, setModalConfig] = useState<{
     visible: boolean;
     title: string;
@@ -33,6 +38,31 @@ export default function ResetPasswordScreen({ route, navigation }: { route: Rout
     message: '',
     type: 'info'
   });
+
+  const executeReset = async () => {
+    setLoading(true);
+    try {
+      await resetPassword(email, otp, password, captchaToken || '');
+      setModalConfig({
+        visible: true,
+        title: 'Success',
+        message: 'Your password has been reset successfully! You can now log in with your new credentials.',
+        type: 'success',
+        onConfirm: () => navigation.navigate('Login', { initialEmail: email } as any)
+      });
+    } catch (e: any) {
+      setModalConfig({
+        visible: true,
+        title: 'Reset Failed',
+        message: e.message || 'Something went wrong during the reset process.',
+        type: 'error'
+      });
+    } finally {
+      setLoading(false);
+      setIsVerified(false);
+      setCaptchaToken(null);
+    }
+  };
 
   const handleReset = async () => {
     if (!password) {
@@ -53,27 +83,16 @@ export default function ResetPasswordScreen({ route, navigation }: { route: Rout
       });
       return;
     }
-
-    setLoading(true);
-    try {
-      await resetPassword(email, otp, password);
+    if (!isVerified || !captchaToken) {
       setModalConfig({
         visible: true,
-        title: 'Success',
-        message: 'Your password has been reset successfully! You can now log in with your new credentials.',
-        type: 'success',
-        onConfirm: () => navigation.navigate('Login', { initialEmail: email } as any)
+        title: 'Verification Required',
+        message: 'Please complete the security check before resetting.',
+        type: 'warning'
       });
-    } catch (e: any) {
-      setModalConfig({
-        visible: true,
-        title: 'Reset Failed',
-        message: e.message || 'Something went wrong during the reset process.',
-        type: 'error'
-      });
-    } finally {
-      setLoading(false);
+      return;
     }
+    executeReset();
   };
 
   return (
@@ -83,6 +102,23 @@ export default function ResetPasswordScreen({ route, navigation }: { route: Rout
         <AuthHero height={SCREEN_HEIGHT * 0.4} title="Security" subtitle="Create a powerful new password." />
 
         <View className="flex-1 px-8 pt-10">
+          {/* 🛡️ Security Verification */}
+          {showCaptchaWidget && (
+            <View className="mb-4">
+              <TurnstileCaptcha
+                siteKey={SITE_KEY}
+                visible={true}
+                noContainer={true}
+                onVerify={(token) => {
+                  setCaptchaToken(token);
+                  setIsVerified(true);
+                  setTimeout(() => setShowCaptchaWidget(false), 5000);
+                }}
+                onError={() => setIsVerified(false)}
+              />
+            </View>
+          )}
+
           <View className="mb-4">
             <EliteInput
               icon="lock-closed-outline"
@@ -126,6 +162,7 @@ export default function ResetPasswordScreen({ route, navigation }: { route: Rout
         <View className="pb-8 items-center">
           <Text style={{ color: colors.primary, opacity: 0.2 }} className="text-[9px] font-bold tracking-[3px]">AKTU BRAND - PREMIUM SERIES</Text>
         </View>
+
       </ScrollView>
       <EliteModal
         visible={modalConfig.visible}

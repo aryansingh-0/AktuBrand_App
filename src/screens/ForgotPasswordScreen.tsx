@@ -11,11 +11,11 @@ import AuthHero from '../components/auth/AuthHero';
 import Button from '../components/ui/Button';
 import EliteInput from '../components/ui/EliteInput';
 import EliteModal, { EliteModalType } from '../components/ui/EliteModal';
+import TurnstileCaptcha from '../components/ui/TurnstileCaptcha';
 import { forgotPassword, resendOTP } from '../services/api';
 import { AuthStackParamList } from '../types/navigation';
 
 const { height: SCREEN_HEIGHT } = Dimensions.get('window');
-const COOLDOWN_SECONDS = 180; // 3 minutes
 
 export default function ForgotPasswordScreen({ navigation }: { navigation: StackNavigationProp<AuthStackParamList, 'ForgotPassword'> }) {
   const { colors, theme } = useTheme();
@@ -23,8 +23,11 @@ export default function ForgotPasswordScreen({ navigation }: { navigation: Stack
   const [otp, setOtp] = useState('');
   const [loading, setLoading] = useState(false);
   const [otpSent, setOtpSent] = useState(false);
-  const [cooldown, setCooldown] = useState(0);
-  const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const [isVerified, setIsVerified] = useState(false);
+  const [captchaToken, setCaptchaToken] = useState<string | null>(null);
+  const [showCaptchaWidget, setShowCaptchaWidget] = useState(true);
+  const SITE_KEY = '0x4AAAAAADK_DobzBb3LLGH6';
+
   const [modalConfig, setModalConfig] = useState<{
     visible: boolean;
     title: string;
@@ -43,50 +46,14 @@ export default function ForgotPasswordScreen({ navigation }: { navigation: Stack
     opacity: otpFade.value,
   }));
 
-  // Cleanup timer on unmount
-  useEffect(() => {
-    return () => {
-      if (timerRef.current) clearInterval(timerRef.current);
-    };
-  }, []);
 
-  const startCooldown = useCallback(() => {
-    setCooldown(COOLDOWN_SECONDS);
-    if (timerRef.current) clearInterval(timerRef.current);
-    timerRef.current = setInterval(() => {
-      setCooldown((prev) => {
-        if (prev <= 1) {
-          if (timerRef.current) clearInterval(timerRef.current);
-          return 0;
-        }
-        return prev - 1;
-      });
-    }, 1000);
-  }, []);
-
-  const formatTime = (seconds: number) => {
-    const m = Math.floor(seconds / 60);
-    const s = seconds % 60;
-    return `${m}:${s.toString().padStart(2, '0')}`;
-  };
 
   // Step 1: Send OTP
-  const handleSendOtp = async () => {
-    if (!email) {
-      setModalConfig({
-        visible: true,
-        title: 'Invalid Email',
-        message: 'Please enter your email address to recover your account.',
-        type: 'warning'
-      });
-      return;
-    }
+  const executeSendOtp = async () => {
     setLoading(true);
     try {
-      await forgotPassword(email);
+      await forgotPassword(email, captchaToken || '');
       setOtpSent(true);
-      startCooldown();
-      // Animate OTP section in
       otpFade.value = withTiming(1, { duration: 400 });
     } catch (e: any) {
       setModalConfig({
@@ -100,13 +67,33 @@ export default function ForgotPasswordScreen({ navigation }: { navigation: Stack
     }
   };
 
-  // Resend OTP (uses same cooldown)
-  const handleResendOtp = async () => {
-    if (!email) return;
+  const handleSendOtp = async () => {
+    if (!email) {
+      setModalConfig({
+        visible: true,
+        title: 'Invalid Email',
+        message: 'Please enter your email address to recover your account.',
+        type: 'warning'
+      });
+      return;
+    }
+    if (!isVerified || !captchaToken) {
+      setModalConfig({
+        visible: true,
+        title: 'Verification Required',
+        message: 'Please complete the security check before sending OTP.',
+        type: 'warning'
+      });
+      return;
+    }
+    executeSendOtp();
+  };
+
+  // Resend OTP
+  const executeResendOtp = async () => {
     setLoading(true);
     try {
-      await resendOTP(email);
-      startCooldown();
+      await resendOTP(email, captchaToken || '');
     } catch (e: any) {
       setModalConfig({
         visible: true,
@@ -117,6 +104,20 @@ export default function ForgotPasswordScreen({ navigation }: { navigation: Stack
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleResendOtp = async () => {
+    if (!email) return;
+    if (!isVerified || !captchaToken) {
+      setModalConfig({
+        visible: true,
+        title: 'Verification Required',
+        message: 'Please complete the security check before resending OTP.',
+        type: 'warning'
+      });
+      return;
+    }
+    executeResendOtp();
   };
 
   // Step 2: Verify OTP → navigate to ResetPassword
@@ -133,7 +134,6 @@ export default function ForgotPasswordScreen({ navigation }: { navigation: Stack
     navigation.navigate('ResetPassword', { email, otp });
   };
 
-  const isCoolingDown = cooldown > 0;
 
   return (
     <SafeAreaView style={{ backgroundColor: colors.background }} className="flex-1" edges={['bottom']}>
@@ -142,6 +142,7 @@ export default function ForgotPasswordScreen({ navigation }: { navigation: Stack
         <AuthHero height={SCREEN_HEIGHT * 0.4} title="Recovery" subtitle="Unlock your portal access." />
 
         <View className="flex-1 px-8 pt-10">
+
 
           {/* EMAIL INPUT */}
           <View className="mb-4">
@@ -154,6 +155,23 @@ export default function ForgotPasswordScreen({ navigation }: { navigation: Stack
               editable={!otpSent}
             />
           </View>
+
+          {/* 🛡️ Security Verification */}
+          {showCaptchaWidget && (
+            <View className="mb-4">
+              <TurnstileCaptcha
+                siteKey={SITE_KEY}
+                visible={true}
+                noContainer={true}
+                onVerify={(token) => {
+                  setCaptchaToken(token);
+                  setIsVerified(true);
+                  setTimeout(() => setShowCaptchaWidget(false), 5000);
+                }}
+                onError={() => setIsVerified(false)}
+              />
+            </View>
+          )}
 
           {/* SEND OTP BUTTON (only before OTP is sent) */}
           {!otpSent && (
@@ -199,23 +217,13 @@ export default function ForgotPasswordScreen({ navigation }: { navigation: Stack
 
               {/* RESEND OTP */}
               <View className="mt-6 items-center">
-                {isCoolingDown ? (
-                  <View className="flex-row items-center">
-                    <Ionicons name="timer-outline" size={14} color={colors.primary} style={{ marginRight: 6 }} />
-                    <Text style={{ color: colors.textMuted }} className="text-[11px] font-medium tracking-wide">
-                      Resend available in{' '}
-                      <Text style={{ color: colors.primary }} className="font-bold">{formatTime(cooldown)}</Text>
-                    </Text>
-                  </View>
-                ) : (
-                  <Text
-                    style={{ color: colors.textMuted }}
-                    className="text-[11px] font-medium tracking-wide"
-                    onPress={handleResendOtp}
-                  >
-                    Didn't receive? <Text style={{ color: colors.primary }} className="font-bold">Resend OTP</Text>
-                  </Text>
-                )}
+                <Text
+                  style={{ color: colors.textMuted }}
+                  className="text-[11px] font-medium tracking-wide"
+                  onPress={handleResendOtp}
+                >
+                  Didn't receive? <Text style={{ color: colors.primary }} className="font-bold">Resend OTP</Text>
+                </Text>
               </View>
             </Animated.View>
           )}
@@ -235,6 +243,7 @@ export default function ForgotPasswordScreen({ navigation }: { navigation: Stack
         <View className="pb-8 items-center">
           <Text style={{ color: colors.primary, opacity: 0.2 }} className="text-[9px] font-bold tracking-[3px]">AKTU BRAND - PREMIUM SERIES</Text>
         </View>
+
       </ScrollView>
       <EliteModal
         visible={modalConfig.visible}

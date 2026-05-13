@@ -79,7 +79,11 @@ export default function ResultContent({
 
   if (error) {
     return (
-      <ResultError error={error} onRetry={onRetry} onSupport={() => {}} />
+      <ResultError 
+        error={error} 
+        onRetry={onRetry} 
+        onSupport={() => {}} 
+      />
     );
   }
 

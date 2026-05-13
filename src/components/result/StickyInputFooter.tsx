@@ -7,11 +7,9 @@ import PlaybackControls from './PlaybackControls';
 
 interface StickyInputFooterProps {
   rollNo: string;
-  selection: { start: number; end: number };
+  onChange: (val: string) => void;
   isKeyboardVisible: boolean;
   animatedStyle: any;
-  onChange: (val: string) => void;
-  onSelectionChange: (sel: { start: number; end: number }) => void;
   onSubmit: () => void;
   onClear: () => void;
   onFocus: () => void;
@@ -21,11 +19,9 @@ interface StickyInputFooterProps {
 
 export default function StickyInputFooter({
   rollNo,
-  selection,
   isKeyboardVisible,
   animatedStyle,
   onChange,
-  onSelectionChange,
   onSubmit,
   onClear,
   onFocus,
@@ -55,8 +51,6 @@ export default function StickyInputFooter({
       <RollNumberInput
         rollNo={rollNo} 
         onChange={onChange} 
-        selection={selection}
-        onSelectionChange={onSelectionChange} 
         onSubmit={onSubmit}
         onClear={onClear}
         onFocus={onFocus}

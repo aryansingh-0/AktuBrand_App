@@ -3,13 +3,13 @@ import { Text, TouchableOpacity, View } from 'react-native';
 import { useTheme } from '../../context/ThemeContext';
 
 const UPCOMING_TOOLS = [
-  { 
-    title: 'Schedules', 
+  {
+    title: 'Schedules',
     icon: 'calendar-outline',
     description: 'Live tracking of upcoming exam dates and academic timelines.'
   },
-  { 
-    title: 'Syllabus', 
+  {
+    title: 'Syllabus',
     icon: 'book-outline',
     description: 'Comprehensive course structures and credit info for all streams.'
   },
@@ -19,15 +19,15 @@ export default function CategoryGrid() {
   const { colors } = useTheme();
 
   return (
-    <View className="px-6 pb-20">
+    <View className="px-6 pb-2">
       <View className="flex-row flex-wrap justify-between">
         {UPCOMING_TOOLS.map((tool) => (
-          <TouchableOpacity 
-            key={tool.title} 
+          <TouchableOpacity
+            key={tool.title}
             activeOpacity={0.7}
             className="w-[48%] mb-4 p-6 rounded-[24px] border justify-between relative overflow-hidden"
-            style={{ 
-              backgroundColor: colors.surface, 
+            style={{
+              backgroundColor: colors.surface,
               borderColor: colors.border,
               elevation: 5,
               shadowColor: '#000',

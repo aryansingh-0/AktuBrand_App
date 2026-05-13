@@ -1,7 +1,9 @@
-import React from 'react';
-import { View, Text, StyleSheet, Modal } from 'react-native';
+import { View, Text, StyleSheet, Dimensions, Modal } from 'react-native';
+import { BlurView } from 'expo-blur';
 import TurnstileCaptcha from './TurnstileCaptcha';
 import { useTheme } from '../../context/ThemeContext';
+
+const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
 interface CaptchaModalProps {
   visible: boolean;
@@ -20,12 +22,23 @@ export default function CaptchaModal({
   title = "Secure Verification",
   subtitle = "Verifying your connection..."
 }: CaptchaModalProps) {
-  const { colors } = useTheme();
+  const { colors, theme } = useTheme();
 
   return (
-    <Modal visible={visible} transparent animationType="fade">
+    <Modal
+      visible={visible}
+      transparent
+      animationType="fade"
+      onRequestClose={onError}
+    >
       <View style={styles.overlay}>
-        <View style={[styles.glassCard, { backgroundColor: colors.surface + 'CC' }]}>
+        <BlurView 
+          intensity={theme === 'dark' ? 30 : 60} 
+          tint={theme === 'dark' ? 'dark' : 'light'} 
+          style={StyleSheet.absoluteFill} 
+        />
+        
+        <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
           <Text style={[styles.title, { color: colors.text }]}>{title}</Text>
           <Text style={[styles.subtitle, { color: colors.textMuted }]}>
             {subtitle}
@@ -34,7 +47,8 @@ export default function CaptchaModal({
           <View style={styles.captchaWrapper}>
             <TurnstileCaptcha
               siteKey={siteKey}
-              visible={visible}
+              visible={true}
+              noContainer={true}
               onVerify={onVerify}
               onError={onError}
             />
@@ -50,36 +64,38 @@ export default function CaptchaModal({
 const styles = StyleSheet.create({
   overlay: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.6)',
+    backgroundColor: 'rgba(0,0,0,0.5)',
     justifyContent: 'center',
     alignItems: 'center',
     padding: 24,
   },
-  glassCard: {
+  card: {
     width: '100%',
-    maxWidth: 400,
-    borderRadius: 24,
+    maxWidth: 320, // More focused width for mobile
+    borderRadius: 32,
     padding: 24,
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.1)',
     shadowColor: '#000',
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.3,
-    shadowRadius: 20,
-    elevation: 10,
+    shadowOffset: { width: 0, height: 12 },
+    shadowOpacity: 0.2,
+    shadowRadius: 24,
+    elevation: 15,
   },
   title: {
-    fontSize: 20,
-    fontWeight: '700',
-    marginBottom: 8,
+    fontSize: 16, // Slightly smaller title
+    fontWeight: '900',
+    marginBottom: 6,
     textAlign: 'center',
+    textTransform: 'uppercase',
+    letterSpacing: 1,
   },
   subtitle: {
-    fontSize: 14,
+    fontSize: 11,
     textAlign: 'center',
-    marginBottom: 20,
-    lineHeight: 20,
+    marginBottom: 12, // Reduced margin to bring captcha up
+    lineHeight: 16,
+    opacity: 0.7,
   },
   captchaWrapper: {
     width: '100%',
@@ -88,10 +104,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   footerText: {
-    marginTop: 16,
-    fontSize: 11,
+    marginTop: 20,
+    fontSize: 9,
     color: '#888',
     textTransform: 'uppercase',
-    letterSpacing: 1,
+    letterSpacing: 2,
+    fontWeight: 'bold',
   },
 });

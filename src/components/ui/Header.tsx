@@ -1,30 +1,34 @@
+import React from 'react';
 import { Ionicons } from '@expo/vector-icons';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigationState } from '@react-navigation/native';
+
 import { Image, Platform, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../../context/AuthContext';
 import { useHeader } from '../../context/HeaderContext';
-import { useNotifications } from '../../context/NotificationContext';
+
 
 import { useTheme } from '../../context/ThemeContext';
 
 const BOY_IMG = require('../../../assets/customImage/profile_boy.webp');
 const GIRL_IMG = require('../../../assets/customImage/profile_girl.webp');
 
-export default function Header() {
+import { navigationRef } from '../../services/navigation';
+
+export default React.memo(function Header(props: any) {
   const insets = useSafeAreaInsets();
-  const navigation = useNavigation<any>();
+  const navigation = props.navigation || (navigationRef.isReady() ? navigationRef : null);
+
+
   const { user } = useAuth();
-  const { config, setHeaderConfig } = useHeader();
-  const { unreadCount, markAllAsRead } = useNotifications();
+  const { config } = useHeader();
   const { theme, colors, toggleTheme } = useTheme();
   
   if (config.hidden) return null;
 
-  const handleNotificationPress = () => {
-    markAllAsRead();
-    navigation.navigate('Notifications');
-  };
+  // 🛡️ Stability Guard: Ensure header height is consistent to prevent "jerk" effects during navigation
+  const HEADER_HEIGHT = 65 + (Platform.OS === 'ios' ? 0 : 5);
+  const paddingTop = insets.top + (Platform.OS === 'ios' ? 0 : 5);
 
   const {
     title,
@@ -39,16 +43,17 @@ export default function Header() {
   } = config;
 
   const renderStandardHeader = () => (
-    <View className="flex-row items-center justify-between">
+    <View className="flex-row items-center justify-between h-full">
       <View className="flex-row items-center flex-1">
         {(showBack || navigation.canGoBack()) && !isResultView && (
           <TouchableOpacity
             onPress={() => onBack ? onBack() : navigation.goBack()}
             className="mr-5"
           >
-            <Ionicons name="arrow-back" size={24} color={colors.text} />
+            <Ionicons name={config.backIcon || "arrow-back"} size={24} color={colors.text} />
           </TouchableOpacity>
         )}
+
         <View className="flex-1 mr-4">
           <Text 
             className="text-sm font-black tracking-[2px] uppercase"
@@ -74,21 +79,6 @@ export default function Header() {
           />
         </TouchableOpacity>
 
-        <TouchableOpacity
-          onPress={handleNotificationPress} 
-          className="mr-3 h-10 w-10 items-center justify-center rounded-full border"
-          style={{ backgroundColor: colors.surfaceLight, borderColor: colors.border }}
-        >
-          <Ionicons name="notifications-outline" size={20} color={colors.text} />
-          {unreadCount > 0 && (
-            <View 
-              className="absolute top-2 right-2 h-4 w-4 rounded-full items-center justify-center border" 
-              style={{ backgroundColor: colors.primary, borderColor: colors.background }}
-            >
-              <Text className="text-[8px] font-black text-white">{unreadCount > 9 ? '9+' : unreadCount}</Text>
-            </View>
-          )}
-        </TouchableOpacity>
 
         <TouchableOpacity
           className="h-10 w-10 rounded-full border relative"
@@ -102,8 +92,6 @@ export default function Header() {
               resizeMode="cover"
             />
           </View>
-          
-          {/* Sync Indicator Dot */}
           <View 
             className="absolute -top-0.5 -right-0.5 w-3 h-3 rounded-full border-2 items-center justify-center"
             style={{ backgroundColor: colors.primary, borderColor: colors.background }}
@@ -114,7 +102,7 @@ export default function Header() {
   );
 
   const renderResultHeader = () => (
-    <View className="flex-row items-center justify-between">
+    <View className="flex-row items-center justify-between h-full">
       <View className="flex-row items-center">
         <TouchableOpacity
           onPress={() => onBack ? onBack() : navigation.goBack()}
@@ -160,17 +148,18 @@ export default function Header() {
   return (
     <View
       style={{
-        paddingTop: insets.top + (Platform.OS === 'ios' ? 0 : 10),
+        paddingTop: paddingTop,
+        height: HEADER_HEIGHT + paddingTop,
         backgroundColor: colors.background,
         zIndex: 100,
         borderBottomColor: colors.border
       }}
-      className="pb-3 px-6 border-b"
+      className="px-6 border-b"
     >
       {isResultView ? renderResultHeader() : renderStandardHeader()}
     </View>
   );
-}
+});
 
 const styles = StyleSheet.create({
   actionIcon: {

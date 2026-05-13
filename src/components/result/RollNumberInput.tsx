@@ -9,8 +9,6 @@ interface RollNumberInputProps {
   onSubmit: () => void;
   onClear: () => void;
   onFocus: () => void;
-  selection: { start: number; end: number };
-  onSelectionChange: (selection: { start: number; end: number }) => void;
 }
 
 export default function RollNumberInput({ 
@@ -18,9 +16,7 @@ export default function RollNumberInput({
   onChange, 
   onSubmit, 
   onClear, 
-  onFocus,
-  selection,
-  onSelectionChange
+  onFocus
 }: RollNumberInputProps) {
   const { colors } = useTheme();
   const [isFocused, setIsFocused] = React.useState(false);
@@ -52,13 +48,10 @@ export default function RollNumberInput({
           placeholder="ROLL NUMBER"
           placeholderTextColor={colors.textMuted + '60'}
           value={rollNo}
-          showSoftInputOnFocus={false}
           onFocus={() => { setIsFocused(true); onFocus(); }}
           onBlur={() => setIsFocused(false)}
           onChangeText={(text) => onChange(text.replace(/[^0-9]/g, ''))}
-          selection={selection}
-          onSelectionChange={(e) => onSelectionChange(e.nativeEvent.selection)}
-          keyboardType="numeric"
+          keyboardType="number-pad"
           maxLength={14}
           onSubmitEditing={onSubmit}
           returnKeyType="done"
@@ -69,7 +62,7 @@ export default function RollNumberInput({
           </TouchableOpacity>
         )}
       </View>
-      <View className="flex-row justify-between px-1 mb-8">
+      <View className="flex-row justify-between px-1 mb-2">
         <Text className="text-[9px] font-bold tracking-[2px]" style={{ color: colors.textMuted }}>MIN 5 DIGITS</Text>
         <Text style={{ color: `${colors.primary}99` }} className="text-[9px] font-bold tracking-[2px]">{rollNo.length}/14</Text>
       </View>

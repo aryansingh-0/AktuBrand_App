@@ -1,6 +1,8 @@
-import React from 'react';
+import { View } from 'react-native';
 
-// 🛡️ FALLBACK BANNER (Does nothing in Expo Go)
 export default function AdaptiveBannerAd() {
-    return null;
+    // 🛡️ AD PLACEHOLDER: Ensures UI spacing is consistent even when ads are loading or disabled
+    return (
+        <View style={{ width: '100%', alignItems: 'center', justifyContent: 'center' }} />
+    );
 }

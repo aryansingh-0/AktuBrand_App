@@ -12,19 +12,14 @@ interface OTPFormProps {
   onVerify: () => void;
   onResend: () => void;
   onBack: () => void;
+  captchaNode?: React.ReactNode;
 }
 
-function formatTime(seconds: number) {
-  const m = Math.floor(seconds / 60);
-  const s = seconds % 60;
-  return `${m}:${s.toString().padStart(2, '0')}`;
-}
 
 import { useTheme } from '../../context/ThemeContext';
 
-export default function OTPForm({ otp, onChange, loading, resending, cooldown, onVerify, onResend, onBack }: OTPFormProps) {
+export default function OTPForm({ otp, onChange, loading, resending, cooldown, onVerify, onResend, onBack, captchaNode }: OTPFormProps) {
   const { colors } = useTheme();
-  const isCoolingDown = cooldown > 0;
 
   return (
     <View className="flex-1 px-8 pt-10">
@@ -40,6 +35,13 @@ export default function OTPForm({ otp, onChange, loading, resending, cooldown, o
         />
       </View>
 
+      {/* CAPTCHA SECTION */}
+      {captchaNode && (
+        <View className="mb-4">
+          {captchaNode}
+        </View>
+      )}
+
       {/* Verify Button */}
       <Button
         title={loading ? 'VERIFYING...' : 'VERIFY'}
@@ -52,19 +54,11 @@ export default function OTPForm({ otp, onChange, loading, resending, cooldown, o
       {/* Resend */}
       <TouchableOpacity
         onPress={onResend}
-        disabled={resending || isCoolingDown}
+        disabled={resending}
         className="mt-8 items-center"
       >
         {resending ? (
           <ActivityIndicator size="small" color={colors.primary} />
-        ) : isCoolingDown ? (
-          <View className="flex-row items-center">
-            <Ionicons name="timer-outline" size={14} color={colors.primary} style={{ marginRight: 6 }} />
-            <Text style={{ color: colors.textMuted }} className="text-[11px] font-medium tracking-wide">
-              Resend available in{' '}
-              <Text style={{ color: colors.primary }} className="font-bold">{formatTime(cooldown)}</Text>
-            </Text>
-          </View>
         ) : (
           <Text style={{ color: colors.textMuted }} className="text-[11px] font-medium tracking-wide">
             Didn't receive? <Text style={{ color: colors.primary }} className="font-bold">Resend OTP</Text>

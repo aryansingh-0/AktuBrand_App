@@ -1,6 +1,5 @@
-import React from 'react';
-import { View, Text, TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { Text, TouchableOpacity, View } from 'react-native';
 import { useTheme } from '../../context/ThemeContext';
 
 interface CachedEntry {
@@ -15,16 +14,16 @@ interface ResultHistoryListProps {
   formatHistoryTime: (ts: number) => string;
 }
 
-export default function ResultHistoryList({ 
-  cachedResults, 
-  onOpen, 
-  onDelete, 
-  formatHistoryTime 
+export default function ResultHistoryList({
+  cachedResults,
+  onOpen,
+  onDelete,
+  formatHistoryTime
 }: ResultHistoryListProps) {
   const { colors } = useTheme();
 
   return (
-    <View className="mt-16">
+    <View className="">
       <View className="flex-row items-center justify-between mb-8">
         <View className="flex-row items-center">
           <View className="w-1 h-4 rounded-full mr-3" style={{ backgroundColor: colors.primary }} />
@@ -40,7 +39,7 @@ export default function ResultHistoryList({
           </View>
         )}
       </View>
-      
+
       {cachedResults.length === 0 ? (
         <View className="items-center py-20 rounded-[40px] border border-dashed" style={{ borderColor: colors.border }}>
           <View className="p-6 rounded-3xl mb-6" style={{ backgroundColor: `${colors.textMuted}05` }}>
@@ -73,15 +72,17 @@ export default function ResultHistoryList({
               </View>
               <TouchableOpacity
                 onPress={() => onDelete(item.rollNo)}
-                className="p-3"
+                className="w-10 h-10 rounded-full items-center justify-center mr-2"
+                style={{ backgroundColor: '#fee2e2' }} // light red background
               >
-                <Ionicons name="trash-outline" size={18} color={colors.textMuted} />
+                <Ionicons name="trash-outline" size={18} color="#ef4444" />
               </TouchableOpacity>
-              <Ionicons name="chevron-forward" size={18} color={colors.primary} className="ml-2" />
+              <Ionicons name="chevron-forward" size={18} color={colors.primary} />
             </TouchableOpacity>
           ))}
         </View>
       )}
     </View>
+
   );
 }

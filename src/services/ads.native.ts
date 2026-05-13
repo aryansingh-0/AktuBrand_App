@@ -44,6 +44,13 @@ export const checkAdBlocker = async (): Promise<boolean> => {
 export const initializeAds = async () => {
   try {
 
+    await mobileAds().setRequestConfiguration({
+      // 🔇 Ensure all video ads start muted to prevent user annoyance
+      videoOptions: {
+        startMuted: true,
+      },
+    });
+
     await mobileAds().initialize();
     
     const adId = getInterstitialId();

@@ -1,8 +1,8 @@
 import { useFocusEffect } from '@react-navigation/native';
 import { StackNavigationProp } from '@react-navigation/stack';
 import { StatusBar } from 'expo-status-bar';
-import { useCallback, useRef, useState } from 'react';
-import { InteractionManager, Animated as RNAnimated, ScrollView, View } from 'react-native';
+import { useCallback, useRef, useState, useEffect } from 'react';
+import { InteractionManager, Animated as RNAnimated, ScrollView, View, Keyboard } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useHeader } from '../context/HeaderContext';
 import { useTheme } from '../context/ThemeContext';
@@ -21,10 +21,10 @@ import ResultHistoryList from '../components/result/ResultHistoryList';
 import ResultOverlays from '../components/result/ResultOverlays';
 import RollNumberInput from '../components/result/RollNumberInput';
 import AdaptiveBannerAd from '../components/ui/AdaptiveBannerAd';
-import CustomKeyboard from '../components/ui/CustomKeyboard';
 import TurnstileCaptcha from '../components/ui/TurnstileCaptcha';
 import { preloadAd } from '../services/ads';
 import { trackEvent, trackScreenView } from '../services/analytics';
+import BackgroundGlows from '../components/ui/BackgroundGlows';
 
 interface CachedEntry {
   rollNo: string;
@@ -40,13 +40,7 @@ interface ModalState {
 
 export default function CheckResultScreen({ navigation }: { navigation: StackNavigationProp<ResultStackParamList, 'CheckResult'> }) {
   const [rollNo, setRollNo] = useState('');
-  const [selection, setSelection] = useState({ start: 0, end: 0 });
-  const selectionRef = useRef({ start: 0, end: 0 });
-
-  const updateSelection = (sel: { start: number; end: number }) => {
-    selectionRef.current = sel;
-    setSelection(sel);
-  };
+  const normalizedRollNo = rollNo ? String(parseInt(rollNo, 10)) : ''; // numeric for API
   const [cachedResults, setCachedResults] = useState<CachedEntry[]>([]);
   const { setHeaderConfig } = useHeader();
   const { theme, colors } = useTheme();
@@ -110,31 +104,37 @@ export default function CheckResultScreen({ navigation }: { navigation: StackNav
     setLoading(false); // Reset loading when focused
     setHeaderConfig({ title: 'AKTU RESULTS', isResultView: false, showBack: false });
     trackScreenView('CheckResult', 'CheckResultScreen');
-    return () => task.cancel();
+    const keyboardShow = Keyboard.addListener('keyboardDidShow', () => setIsKeyboardVisible(true));
+    const keyboardHide = Keyboard.addListener('keyboardDidHide', () => setIsKeyboardVisible(false));
+    return () => {
+      task.cancel();
+      keyboardShow.remove();
+      keyboardHide.remove();
+    };
   }, [loadData, setHeaderConfig]));
 
   const handleFetch = async () => {
-    if (!rollNo || rollNo.length < 5) {
+    if (!normalizedRollNo || normalizedRollNo.length < 5) {
       setModalConfig({ visible: true, title: 'Invalid Roll Number', message: 'Please enter a valid roll number.', type: 'error' });
       return;
     }
     setLoading(true);
-    const cached = await getCachedResult(rollNo);
+    const cached = await getCachedResult(normalizedRollNo);
     if (cached) {
       setShowPrompt(true);
       setLoading(false);
       return;
     }
 
-    await saveLastRollNo(rollNo);
-    trackEvent('fetch_result', { roll_number: rollNo, type: 'live' });
+    await saveLastRollNo(normalizedRollNo);
+    trackEvent('fetch_result', { roll_number: normalizedRollNo, type: 'live' });
 
     // 🚀 CONCURRENT STRATEGY:
     // 1. Navigate to ResultScreen immediately — it starts fetching API in background
     // 2. Show interstitial ad at the same time (fire-and-forget)
     // 3. By the time ad closes, result is already being fetched
     // 4. No second ad shown after result loads
-    navigation.navigate('ResultTab', { screen: 'Result', params: { rollNo, forceRefresh: true, captchaToken } });
+    navigation.navigate('Result', { rollNo: normalizedRollNo, forceRefresh: true, captchaToken });
 
     // 🛡️ Reset captcha for next use
     setIsVerified(false);
@@ -148,6 +148,11 @@ export default function CheckResultScreen({ navigation }: { navigation: StackNav
     navigation.navigate('Result', { rollNo: rn, forceRefresh: false });
   };
 
+  const handleDelete = async (rn: string) => {
+    await deleteCachedResult(rn);
+    await loadHistory();
+  };
+
   const formatHistoryTime = (ts: number) => {
     const diff = new Date().getTime() - ts;
     const mins = Math.floor(diff / 60000);
@@ -158,40 +163,77 @@ export default function CheckResultScreen({ navigation }: { navigation: StackNav
     return `${Math.floor(hrs / 24)}d ago`;
   };
 
+  const keyboardAnim = useRef(new RNAnimated.Value(0)).current;
+
+  useEffect(() => {
+    RNAnimated.timing(keyboardAnim, {
+      toValue: isKeyboardVisible ? 1 : 0,
+      duration: 300,
+      useNativeDriver: false,
+    }).start();
+  }, [isKeyboardVisible]);
+
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
       <StatusBar style={theme === 'dark' ? 'light' : 'dark'} />
 
       <ScrollView
         ref={scrollViewRef}
-        contentContainerStyle={{ paddingTop: 15, paddingBottom: isKeyboardVisible ? 400 : 120, paddingHorizontal: 24 }}
+        contentContainerStyle={{ paddingTop: 15, paddingBottom: isKeyboardVisible ? 400 : 160, paddingHorizontal: 24 }}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
-        <HeroImage animatedValue={new RNAnimated.Value(isKeyboardVisible ? 1 : 0)} />
+        {/* ✨ Global Background Light Effects */}
+        <BackgroundGlows />
+        <HeroImage 
+          animatedValue={keyboardAnim} 
+          showCaptcha={!isVerified && !isKeyboardVisible}
+          captcha={
+            <TurnstileCaptcha
+              siteKey={SITE_KEY}
+              visible={!isVerified}
+              noContainer={true}
+              onVerify={(token) => {
+                setCaptchaToken(token);
+                setIsVerified(true);
+              }}
+              onError={() => setIsVerified(false)}
+            />
+          }
+        />
 
         <RollNumberInput
-          rollNo={rollNo} onChange={setRollNo} selection={selection}
-          onSelectionChange={updateSelection} onSubmit={handleFetch}
-          onClear={async () => { setRollNo(''); updateSelection({ start: 0, end: 0 }); await saveLastRollNo(''); }}
-          onFocus={() => setIsKeyboardVisible(true)}
+          rollNo={rollNo} onChange={(text) => {
+            setRollNo(text);
+            setIsVerified(false);
+            setCaptchaToken(null);
+          }}
+          onSubmit={handleFetch}
+          onClear={async () => { setRollNo(''); await saveLastRollNo(''); }}
+          onFocus={() => {}}
         />
 
-        <TurnstileCaptcha
-          siteKey={SITE_KEY}
-          visible={false} // Run in BG but don't block here
-          onVerify={(token) => {
-            setCaptchaToken(token);
-            setIsVerified(true);
-          }}
-          onError={() => setIsVerified(false)}
-        />
+        {/* 🛡️ In-Place Captcha: Only visible when keyboard is active */}
+        {isKeyboardVisible && !isVerified && (
+          <View style={{ marginBottom: 12 }}>
+            <TurnstileCaptcha
+              siteKey={SITE_KEY}
+              visible={true}
+              onVerify={(token) => {
+                setCaptchaToken(token);
+                setIsVerified(true);
+              }}
+              onError={() => setIsVerified(false)}
+            />
+          </View>
+        )}
 
         <PlaybackControls
           onFetch={handleFetch} onToggleHistory={() => { }} showHistory={false}
-          onSkipBack={() => { const num = parseInt(rollNo); if (!isNaN(num)) setRollNo(String(num - 1)); }}
-          onSkipForward={() => { const num = parseInt(rollNo); if (!isNaN(num)) setRollNo(String(num + 1)); }}
+          onSkipBack={() => { const num = parseInt(rollNo); if (!isNaN(num)) setRollNo(String(num - 1)); setIsVerified(false); setCaptchaToken(null); }}
+          onSkipForward={() => { const num = parseInt(rollNo); if (!isNaN(num)) setRollNo(String(num + 1)); setIsVerified(false); setCaptchaToken(null); }}
           loading={loading}
+          disabled={!isVerified}
         />
 
         {!isKeyboardVisible && (
@@ -205,63 +247,31 @@ export default function CheckResultScreen({ navigation }: { navigation: StackNav
             <ResultHistoryList
               cachedResults={cachedResults}
               onOpen={handleOpenCached}
-              onDelete={async (rn) => { await deleteCachedResult(rn); await loadHistory(); }}
+              onDelete={handleDelete}
               formatHistoryTime={formatHistoryTime}
             />
 
-            <View className="mt-8">
+            <View className="mt-8 mb-5">
               <AdaptiveBannerAd />
             </View>
           </>
         )}
       </ScrollView>
 
-      <CustomKeyboard
-        visible={isKeyboardVisible}
-        bottomOffset={TAB_BAR_HEIGHT}
-        onPress={(key) => {
-          if (rollNo.length < 14) {
-            setRollNo(prev => {
-              const { start, end } = selectionRef.current;
-              const newStr = prev.substring(0, start) + key + prev.substring(end);
-              updateSelection({ start: start + 1, end: start + 1 });
-              return newStr;
-            });
-          }
-        }}
-        onDelete={() => {
-          setRollNo(prev => {
-            const { start, end } = selectionRef.current;
-            if (start === end) {
-              if (start > 0) {
-                const newStr = prev.substring(0, start - 1) + prev.substring(start);
-                updateSelection({ start: start - 1, end: start - 1 });
-                return newStr;
-              }
-              return prev;
-            } else {
-              const newStr = prev.substring(0, start) + prev.substring(end);
-              updateSelection({ start: start, end: start });
-              return newStr;
-            }
-          });
-        }}
-        onDone={() => setIsKeyboardVisible(false)}
-      />
 
       <ResultOverlays
         showPrompt={showPrompt}
-        rollNo={rollNo}
+        rollNo={normalizedRollNo}
         modalConfig={modalConfig}
         onPromptCancel={() => setShowPrompt(false)}
-        onPromptViewCached={() => { setShowPrompt(false); navigation.navigate('Result', { rollNo, forceRefresh: false }); }}
+        onPromptViewCached={() => { setShowPrompt(false); navigation.navigate('Result', { rollNo: normalizedRollNo, forceRefresh: false }); }}
         onPromptFetchNew={async () => {
           setShowPrompt(false);
-          await saveLastRollNo(rollNo);
+          await saveLastRollNo(normalizedRollNo);
           setLoading(true);
 
           setTimeout(() => {
-            navigation.navigate('ResultTab', { screen: 'Result', params: { rollNo, forceRefresh: true, captchaToken } });
+            navigation.navigate('Result', { rollNo: normalizedRollNo, forceRefresh: true, captchaToken });
 
             // 🛡️ Reset verification for next time
             setIsVerified(false);

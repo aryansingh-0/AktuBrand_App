@@ -13,6 +13,7 @@ import { ResultStackParamList } from '../types/navigation';
 import { preloadAd, showInterstitialAd } from '../services/ads';
 import { useResultAssets } from '../hooks/useResultAssets';
 import { useResultLogic } from '../hooks/useResultLogic';
+import CaptchaPopup from '../components/result/CaptchaPopup';
 
 interface ResultScreenProps {
   route: RouteProp<ResultStackParamList, 'Result'>;
@@ -34,7 +35,7 @@ export default function ResultScreen({ route, navigation }: ResultScreenProps) {
     localCaptchaToken, setLocalCaptchaToken,
     showCaptcha, setShowCaptcha,
     modalConfig, setModalConfig,
-    fetchResultData, handleRefresh, setLoading
+    fetchResultData, handleRefresh, handleRetry, handleDeleteCache, setLoading
   } = useResultLogic(rollNo, forceRefresh, routeToken || null, navigation);
 
   useFocusEffect(
@@ -78,8 +79,10 @@ export default function ResultScreen({ route, navigation }: ResultScreenProps) {
         cacheDate={cacheDate}
         onPrint={handlePrintRequest}
         onRefresh={handleRefresh}
+        onDelete={handleDeleteCache}
         loading={loading}
       />
+
       
       <ResultContent
         loading={loading}
@@ -88,20 +91,19 @@ export default function ResultScreen({ route, navigation }: ResultScreenProps) {
         htmlContent={htmlContent}
         assetDataMap={assetDataMap}
         webViewRef={webViewRef}
-        onRetry={() => fetchResultData(true)}
+        onRetry={handleRetry}
       />
 
-      <ResultModals
-        showCaptcha={showCaptcha}
-        loading={loading}
-        isFromCache={isFromCache}
-        SITE_KEY={SITE_KEY}
+      <CaptchaPopup
+        visible={showCaptcha}
+        siteKey={SITE_KEY}
+        onClose={() => setShowCaptcha(false)}
         onVerify={(token) => {
           setLocalCaptchaToken(token);
           setShowCaptcha(false);
           fetchResultData(true, token);
         }}
-        onCaptchaError={() => {
+        onError={() => {
           setShowCaptcha(false);
           setModalConfig({
             visible: true,
@@ -109,7 +111,10 @@ export default function ResultScreen({ route, navigation }: ResultScreenProps) {
             message: 'Please try again to refresh your result.',
             type: 'warning'
           });
-        }}  
+        }}
+      />
+
+      <ResultModals
         modalConfig={modalConfig}
         onCloseModal={() => setModalConfig({ ...modalConfig, visible: false })}
       />

@@ -26,7 +26,7 @@ export default function CustomResultPrompt({
   onFetchNew,
   onCancel,
   viewCachedTitle = 'VIEW ARCHIVE',
-  fetchNewTitle = 'FETCH LIVE',
+  fetchNewTitle = 'FETCH LIVE', 
   viewCachedIcon = 'archive-outline',
   fetchNewIcon = 'flash-outline'
 }: CustomResultPromptProps) {
@@ -96,7 +96,7 @@ export default function CustomResultPrompt({
             </View>
 
             {/* Decorative Background Icon */}
-            <View className="absolute -bottom-10 -right-10 opacity-[0.05]">
+            <View pointerEvents="none" className="absolute -bottom-10 -right-10 opacity-[0.05]">
               <Ionicons name="star" size={180} color={colors.primary} />
             </View>
           </View>

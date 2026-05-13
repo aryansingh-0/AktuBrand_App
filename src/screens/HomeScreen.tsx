@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { NavigationProp, useFocusEffect } from '@react-navigation/native';
 import { StatusBar } from 'expo-status-bar';
@@ -7,21 +8,22 @@ import { ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import CategoryGrid from '../components/home/CategoryGrid';
 import GreetingSection from '../components/home/GreetingSection';
-import NotificationSection from '../components/home/NotificationSection';
+
 import PYQCollections from '../components/home/PYQCollections';
 import { useAuth } from '../context/AuthContext';
 import { useHeader } from '../context/HeaderContext';
-import { useNotifications } from '../context/NotificationContext';
+
 import { useTheme } from '../context/ThemeContext';
-import { MainTabParamList } from '../types/navigation';
 import { trackScreenView } from '../services/analytics';
 import AdaptiveBannerAd from '../components/ui/AdaptiveBannerAd';
+import BackgroundGlows from '../components/ui/BackgroundGlows';
+import { MainTabParamList } from '../types/navigation';
 
 export default function HomeScreen({ navigation }: { navigation: NavigationProp<MainTabParamList> }) {
   const { user } = useAuth();
   const { setHeaderConfig } = useHeader();
   const { theme, colors } = useTheme();
-  const { isPermissionGranted, toggleNotifications } = useNotifications();
+
   const [search, setSearch] = useState('');
   const [pyqData, setPyqData] = useState<any>(null);
 
@@ -73,22 +75,20 @@ export default function HomeScreen({ navigation }: { navigation: NavigationProp<
   return (
     <View className="flex-1" style={{ backgroundColor: colors.background }}>
       <StatusBar style={theme === 'dark' ? 'light' : 'dark'} />
+      
 
       <ScrollView
         ref={scrollRef}
-        contentContainerStyle={{ paddingBottom: 140 }}
+        contentContainerStyle={{ paddingBottom: 160 }}
         showsVerticalScrollIndicator={false}
         scrollEventThrottle={16}
       >
+        {/* ✨ Global Background Light Effects */}
+        <BackgroundGlows />
         <GreetingSection userName={displayName} />
 
-        {/* 🎯 Middle Banner Ad */}
-        <View className="mt-8">
-          <AdaptiveBannerAd />
-        </View>
-
         {/* 🔔 Dual Quick Access Cards */}
-        <Animated.View entering={FadeInDown.delay(300)} className="px-6 mt-8 flex-row gap-4">
+        <Animated.View entering={FadeInDown.delay(300)} className="px-6  flex-row mt-4 gap-4">
           <TouchableOpacity
             onPress={() => navigation.navigate('ResultTab' as any)}
             className="flex-1 p-6 rounded-[24px] border justify-between relative overflow-hidden"
@@ -145,13 +145,16 @@ export default function HomeScreen({ navigation }: { navigation: NavigationProp<
             </View>
           </TouchableOpacity>
         </Animated.View>
+        {/* <View className="my-2">
+          <AdaptiveBannerAd />
+        </View> */}
 
-        <View className="mt-12">
-          
-          <NotificationSection />
+        {/* 🎯 Bottom Banner Ad */}
+        <View className="mb-6">
+          <AdaptiveBannerAd />
         </View>
 
-        <View className="mt-12">
+        <View className="mt-2">
           <View className="px-6 mb-4 flex-row items-center justify-between">
             <Text className="text-[10px] font-black uppercase tracking-[4px] opacity-40" style={{ color: colors.textMuted }}>
               Academic Repository
@@ -164,7 +167,7 @@ export default function HomeScreen({ navigation }: { navigation: NavigationProp<
           />
         </View>
 
-        <View className="mt-12">
+        <View className="mt-2">
           <View className="px-6 mb-4 flex-row items-center justify-between">
             <Text className="text-[10px] font-black uppercase tracking-[4px] opacity-40" style={{ color: colors.textMuted }}>
               Services & Tools
@@ -174,11 +177,7 @@ export default function HomeScreen({ navigation }: { navigation: NavigationProp<
           <CategoryGrid />
         </View>
 
-        {/* 🎯 Banner Ad at bottom for monetization */}
-        {/* 🎯 Bottom Banner Ad */}
-        <View className="mt-12 mb-20">
-          <AdaptiveBannerAd />
-        </View>
+
 
       </ScrollView>
     </View>
